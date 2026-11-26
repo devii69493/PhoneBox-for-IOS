@@ -1,0 +1,16 @@
+{
+  "name": "phonebox-web-build",
+  "private": true,
+  "type": "module",
+  "description": "Builds the iOS 15 Safari panel from the upstream PhoneBox sources.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.20",
+    "esbuild": "^0.25.0",
+    "postcss": "^8.4.49",
+    "postcss-selector-parser": "^7.0.0",
+    "postcss-value-parser": "^4.2.0"
+  }
+}

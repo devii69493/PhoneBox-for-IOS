@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PhoneBox">
+<meta name="theme-color" content="#0b0d12">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>PhoneBox</title>
+<style>
+  :root { --bg: #0b0d12; --card: #151920; --line: #262c37; --text: #e8ebf1; --dim: #8b94a5; --accent: #2dd4bf; --bad: #fda4af; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
+  body {
+    font: 16px/1.45 -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    padding: calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));
+    -webkit-tap-highlight-color: transparent;
+  }
+  main { max-width: 380px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  header img { width: 44px; height: 44px; border-radius: 10px; }
+  h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.01em; }
+  header small { display: block; color: var(--dim); font-size: 13px; font-weight: 400; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  section[hidden] { display: none; }
+  h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+  p { margin: 0 0 12px; color: #aab2c0; font-size: 14px; }
+  p:last-child { margin-bottom: 0; }
+  ol { margin: 0 0 12px; padding-left: 20px; color: #aab2c0; font-size: 14px; }
+  ol li { margin-bottom: 6px; }
+  b { color: var(--text); font-weight: 600; }
+  .share { display: inline-block; width: 15px; height: 17px; vertical-align: -3px; margin: 0 1px; }
+  label { display: block; font-size: 13px; color: var(--dim); margin-bottom: 6px; }
+  input {
+    display: block; width: 100%; height: 56px; padding: 0 12px; border-radius: 12px; border: 1px solid #343c4a; background: #0f1218;
+    color: var(--text); font: 600 28px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .32em; text-align: center;
+    -webkit-appearance: none; appearance: none; outline: none;
+  }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(45, 212, 191, .18); }
+  input::placeholder { color: #3a4352; }
+  button {
+    display: block; width: 100%; min-height: 50px; margin-top: 12px; border: 0; border-radius: 12px; background: var(--accent); color: #04211d;
+    font: 600 16px/1 -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; -webkit-appearance: none; appearance: none;
+  }
+  button:disabled { opacity: .45; }
+  button.quiet { background: none; color: var(--dim); font-weight: 500; font-size: 14px; min-height: 44px; margin-top: 4px; }
+  #error { color: var(--bad); font-size: 14px; margin: 10px 0 0; min-height: 20px; }
+  footer { color: #5d6676; font-size: 12px; text-align: center; margin-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="/apple-touch-icon.png" alt="">
+    <h1>PhoneBox<small id="sub">Panel for your computer</small></h1>
+  </header>
+
+  <section id="install" hidden>
+    <h2>First, add it to the Home Screen</h2>
+    <p>PhoneBox then opens full screen, like an app.</p>
+    <ol>
+      <li>Tap the <b>Share</b> button
+        <svg class="share" viewBox="0 0 15 17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 11V1.5M4.5 4l3-3 3 3M4 7H2.5v8.5h10V7H11"/></svg>
+        at the bottom of Safari.</li>
+      <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      <li>Open <b>PhoneBox</b> from the Home Screen and enter the code there.</li>
+    </ol>
+    <p>iOS keeps a Home Screen app separate from Safari, so the code is entered in the app, not here.</p>
+    <button class="quiet" id="stay" type="button">Use it in Safari instead</button>
+  </section>
+
+  <section id="code" hidden>
+    <h2>Connect this iPhone</h2>
+    <p>Enter the six-digit code shown on the computer's PhoneBox Web setup page.</p>
+    <form id="form" autocomplete="off" novalidate>
+      <label for="digits">Code</label>
+      <input id="digits" name="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="000000" aria-describedby="error">
+      <button id="go" type="submit" disabled>Connect</button>
+      <p id="error" role="alert"></p>
+    </form>
+  </section>
+
+  <footer>PhoneBox Web · works on this Wi-Fi network only</footer>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var standalone = window.navigator.standalone === true
+    || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  var input = $('digits'), go = $('go'), error = $('error');
+
+  function showCode() { $('install').hidden = true; $('code').hidden = false; try { input.focus(); } catch (_) {} }
+
+  // already connected (a reload, or the Home Screen icon opened this page): straight to the panel
+  var check = new XMLHttpRequest();
+  check.open('GET', '/connect/state');
+  check.onload = function () {
+    var state = {};
+    try { state = JSON.parse(check.responseText); } catch (_) {}
+    if (state.connected) { window.location.replace('/'); return; }
+    if (state.computer) $('sub').textContent = 'Panel for ' + state.computer;
+    if (standalone) showCode(); else $('install').hidden = false;
+  };
+  check.onerror = function () { if (standalone) showCode(); else $('install').hidden = false; };
+  check.send();
+
+  $('stay').addEventListener('click', showCode);
+  input.addEventListener('input', function () {
+    var digits = input.value.replace(/\D/g, '').slice(0, 6);
+    if (digits !== input.value) input.value = digits;
+    go.disabled = digits.length !== 6;
+    error.textContent = '';
+  });
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (input.value.length !== 6 || go.disabled) return;
+    go.disabled = true;
+    go.textContent = 'Connecting…';
+    var request = new XMLHttpRequest();
+    request.open('POST', '/connect/claim');
+    request.setRequestHeader('Content-Type', 'application/json');
+    request.setRequestHeader('X-PhoneBox-Web', '1');
+    var done = function (message) {
+      go.textContent = 'Connect';
+      go.disabled = input.value.length !== 6;
+      error.textContent = message;
+    };
+    request.onload = function () {
+      var answer = {};
+      try { answer = JSON.parse(request.responseText); } catch (_) {}
+      if (request.status === 200 && answer.ok) { window.location.replace('/'); return; }
+      input.value = '';
+      done(answer.error || 'Could not connect. Try again.');
+    };
+    request.onerror = function () { done('The computer did not answer. Is the helper still running?'); };
+    request.send(JSON.stringify({ code: input.value, name: standalone ? 'iPhone (Home Screen)' : 'iPhone (Safari)' }));
+  });
+})();
+</script>
+</body>
+</html>

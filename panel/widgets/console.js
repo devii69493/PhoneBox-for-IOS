@@ -1,0 +1,170 @@
+import { API, PANEL_HEADERS, curPage, h, haptic, idle, pages, t, toast } from "../main.js";
+import { W } from "../registry.js";
+const STEP_DEG = 24;
+async function post(path) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 2e4);
+  try {
+    const r = await fetch(API + path, { method: "POST", cache: "no-store", headers: PANEL_HEADERS, signal: ctl.signal });
+    if (r.ok) return;
+    let error = "HTTP " + r.status;
+    try {
+      error = (await r.json()).error || error;
+    } catch (_) {
+    }
+    throw new Error(error);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+W["app-console"] = {
+  needs: ["tick"],
+  create(box, { o, page, w }) {
+    box.classList.add("ac");
+    const wq = "widget=" + encodeURIComponent(`${page.id}/${w.id}`);
+    const title = h("div", "ac-title");
+    const keys = h("div", "ac-keys");
+    const knob = h("div", "ac-knob");
+    const dial = h("div", "ac-dial", knob);
+    const note = h("div", "empty ac-note", t("w.loading"));
+    box.append(title, keys, dial, note);
+    let alive = true, polling = false, lastPoll = 0, profile = null, sig = "", missing = false;
+    let angle = 0, turned = 0, moved = 0, pending = 0, sending = false;
+    const fail = (e) => {
+      toast(e?.message || t("w.offline"), "err");
+      sig = "";
+      lastPoll = 0;
+    };
+    const say = (text) => {
+      note.textContent = text || "";
+      note.hidden = !text;
+    };
+    const render = (state) => {
+      if ((state && state.profile && state.profile.id) !== (profile && profile.id)) {
+        pending = 0;
+        turned = 0;
+        start = null;
+        onKnob = false;
+      }
+      profile = state && state.profile;
+      const s = JSON.stringify(state || null);
+      if (s === sig) return;
+      sig = s;
+      const usable = !!(profile && state.control && o.control === true);
+      title.textContent = profile ? profile.label : "";
+      keys.replaceChildren(...(profile ? profile.keys : []).map((label, i) => {
+        const b = h("button", "ac-key", label);
+        b.disabled = !usable;
+        b.onclick = () => {
+          haptic();
+          post(`/console/${encodeURIComponent(profile.id)}/k${i}?${wq}`).catch(fail);
+        };
+        return b;
+      }));
+      const d = profile && profile.dial;
+      dial.hidden = !(usable && o.dial !== false && d && (d.left || d.right || d.press));
+      box.classList.toggle("ac-has-dial", !dial.hidden);
+      if (!state) say(t(missing ? "w.console.unavailable" : "w.offline"));
+      else if (!state.supported) say(t("w.console.windowsOnly"));
+      else if (!profile) say(t("w.console.noProfile"));
+      else if (!state.control || o.control !== true) say(t("w.console.controlOff"));
+      else say("");
+    };
+    const poll = async () => {
+      if (polling) return;
+      polling = true;
+      lastPoll = Date.now();
+      try {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 4e3);
+        try {
+          const r = await fetch(`${API}/console?${wq}`, { cache: "no-store", headers: PANEL_HEADERS, signal: ctl.signal });
+          if (!alive) return;
+          missing = r.status === 404;
+          render(r.ok ? await r.json() : null);
+        } finally {
+          clearTimeout(timer);
+        }
+      } catch (_) {
+        if (alive) render(null);
+      } finally {
+        polling = false;
+      }
+    };
+    const flush = () => {
+      if (!alive || !visible()) pending = 0;
+      if (sending || !pending || !profile) return;
+      const n = Math.max(-5, Math.min(5, pending));
+      pending -= n;
+      sending = true;
+      post(`/console/${encodeURIComponent(profile.id)}/${n > 0 ? "dial-right" : "dial-left"}?times=${Math.abs(n)}&${wq}`).catch((e) => {
+        pending = 0;
+        fail(e);
+      }).then(() => {
+        sending = false;
+        flush();
+      });
+    };
+    let start = null, onKnob = false;
+    const visible = () => !idle() && !document.body.classList.contains("night") && pages[curPage] === page && !box.closest(".stack-item:not(.active)");
+    const at = (e) => {
+      const r = dial.getBoundingClientRect();
+      return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+    };
+    dial.onpointerdown = (e) => {
+      const r = dial.getBoundingClientRect();
+      onKnob = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < r.width * 0.32;
+      start = at(e);
+      turned = 0;
+      moved = 0;
+      try {
+        dial.setPointerCapture(e.pointerId);
+      } catch (_) {
+      }
+    };
+    dial.onpointermove = (e) => {
+      if (start === null) return;
+      const now = at(e);
+      const r = dial.getBoundingClientRect();
+      if (Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < r.width * 0.2) {
+        start = now;
+        return;
+      }
+      let delta = now - start;
+      if (delta > 180) delta -= 360;
+      else if (delta < -180) delta += 360;
+      start = now;
+      angle += delta;
+      turned += delta;
+      moved += Math.abs(delta);
+      knob.style.transform = `rotate(${angle}deg)`;
+      while (Math.abs(turned) >= STEP_DEG) {
+        const dir = turned > 0 ? 1 : -1;
+        turned -= dir * STEP_DEG;
+        if (dir > 0 ? profile?.dial?.right : profile?.dial?.left) {
+          pending += dir;
+          haptic();
+        }
+      }
+      flush();
+    };
+    dial.onpointerup = dial.onpointercancel = (e) => {
+      const tap = start !== null && moved < 6 && e.type === "pointerup" && onKnob;
+      start = null;
+      if (tap && profile?.dial?.press) {
+        haptic();
+        post(`/console/${encodeURIComponent(profile.id)}/dial-press?${wq}`).catch(fail);
+      }
+    };
+    return {
+      update() {
+        if (!alive || !visible()) return;
+        if (Date.now() - lastPoll > 1500) poll();
+      },
+      destroy() {
+        alive = false;
+        pending = 0;
+      }
+    };
+  }
+};
