@@ -636,7 +636,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == '/connect/claim' and method == 'POST':
             if not self.same_origin() or self.headers.get('X-PhoneBox-Web') != '1':
-                return self.reply_json(403, {'error': 'Open this page in Safari on the iPhone.'})
+                return self.reply_json(403, {'error': 'Open this page in the browser on the iPhone.'})
             body = self.read_json()
             if body is None:
                 return self.reply_json(400, {'error': 'The request was not understood.'})

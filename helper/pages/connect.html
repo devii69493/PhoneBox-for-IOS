@@ -76,6 +76,13 @@
     <button class="quiet" id="stay" type="button">Use it in Safari instead</button>
   </section>
 
+  <section id="other" hidden>
+    <h2>You are in <span id="browser">Chrome</span></h2>
+    <p>The panel works here. Tap <b>Continue</b> and enter the code.</p>
+    <p>On iOS 15 only Safari can put PhoneBox on the Home Screen as a full-screen app. If you want that later, open this same address in Safari (it is on every iPhone) and follow the steps there.</p>
+    <button id="stayOther" type="button">Continue</button>
+  </section>
+
   <section id="code" hidden>
     <h2>Connect this iPhone</h2>
     <p>Enter the six-digit code shown on the computer's PhoneBox Web setup page.</p>
@@ -97,7 +104,17 @@
     || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   var input = $('digits'), go = $('go'), error = $('error');
 
-  function showCode() { $('install').hidden = true; $('code').hidden = false; try { input.focus(); } catch (_) {} }
+  // Chrome, Firefox and Edge on an iPhone are Safari's engine in another shell: the panel runs, but before iOS 16.4
+  // they cannot add a page to the Home Screen
+  var ua = window.navigator.userAgent || '';
+  var other = /CriOS/.test(ua) ? 'Chrome' : /FxiOS/.test(ua) ? 'Firefox' : /EdgiOS/.test(ua) ? 'Edge' : '';
+  var kind = standalone ? 'Home Screen' : (other || 'Safari');
+
+  function showCode() { $('install').hidden = true; $('other').hidden = true; $('code').hidden = false; try { input.focus(); } catch (_) {} }
+  function showStart() {
+    if (standalone) return showCode();
+    if (other) { $('browser').textContent = other; $('other').hidden = false; } else $('install').hidden = false;
+  }
 
   // already connected (a reload, or the Home Screen icon opened this page): straight to the panel
   var check = new XMLHttpRequest();
@@ -107,12 +124,13 @@
     try { state = JSON.parse(check.responseText); } catch (_) {}
     if (state.connected) { window.location.replace('/'); return; }
     if (state.computer) $('sub').textContent = 'Panel for ' + state.computer;
-    if (standalone) showCode(); else $('install').hidden = false;
+    showStart();
   };
-  check.onerror = function () { if (standalone) showCode(); else $('install').hidden = false; };
+  check.onerror = showStart;
   check.send();
 
   $('stay').addEventListener('click', showCode);
+  $('stayOther').addEventListener('click', showCode);
   input.addEventListener('input', function () {
     var digits = input.value.replace(/\D/g, '').slice(0, 6);
     if (digits !== input.value) input.value = digits;
@@ -141,7 +159,7 @@
       done(answer.error || 'Could not connect. Try again.');
     };
     request.onerror = function () { done('The computer did not answer. Is the helper still running?'); };
-    request.send(JSON.stringify({ code: input.value, name: standalone ? 'iPhone (Home Screen)' : 'iPhone (Safari)' }));
+    request.send(JSON.stringify({ code: input.value, name: 'iPhone (' + kind + ')' }));
   });
 })();
 </script>

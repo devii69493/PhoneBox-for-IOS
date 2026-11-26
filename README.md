@@ -5,7 +5,7 @@ music, AI coding sessions and touch controls. Its phone app is for Android, and 
 iOS 16 and Xcode.
 
 This repository puts the same panel on an **iPhone SE (1st generation)**, which stops at iOS 15, as a **web app**:
-it opens in Safari and runs full screen from the Home Screen. Nothing is installed on the iPhone.
+it opens in Safari (or Chrome) and, added from Safari, runs full screen from the Home Screen. Nothing is installed on the iPhone.
 
 ```
 iPhone Safari  ──Wi-Fi──▶  helper on your Mac  ──▶  PhoneBox desktop agent
@@ -36,6 +36,10 @@ and the Mac and the iPhone on the same Wi-Fi network.
 4. **On the iPhone:** point the Camera at the QR code on the setup page (or type the address into Safari).
    Tap **Share › Add to Home Screen**, open **PhoneBox** from the Home Screen and enter the six-digit code
    from the setup page.
+
+**Using Chrome?** On the Mac, the setup page works in Chrome as it is. On the iPhone, the panel also runs in
+Chrome (or Firefox or Edge): open the address, tap **Continue** and enter the code. Only the Home Screen
+full-screen app needs Safari, because on iOS 15 no other browser can add a page to the Home Screen.
 
 The panel then shows the pages you design in the PhoneBox settings (**Pages**). Keep the helper window open
 while you use the panel.

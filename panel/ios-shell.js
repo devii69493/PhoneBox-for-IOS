@@ -10,6 +10,8 @@
   var doc = document.documentElement;
   var standalone = window.navigator.standalone === true
     || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  var ua = window.navigator.userAgent || '';
+  var otherBrowser = /CriOS/.test(ua) ? 'Chrome' : /FxiOS/.test(ua) ? 'Firefox' : /EdgiOS/.test(ua) ? 'Edge' : '';
   var store = {
     get: function (k) { try { return window.localStorage.getItem('pbw.' + k); } catch (_) { return null; } },
     set: function (k, v) { try { window.localStorage.setItem('pbw.' + k, v); } catch (_) {} }
@@ -103,13 +105,19 @@
     var head = el('div', 'pbw-head');
     var icon = el('img'); icon.src = 'apple-touch-icon.png'; icon.alt = '';
     var title = el('b', '', 'PhoneBox');
-    title.appendChild(el('small', '', standalone ? 'Home Screen app' : 'Open in Safari'));
+    title.appendChild(el('small', '', standalone ? 'Home Screen app' : 'Open in ' + (otherBrowser || 'Safari')));
     var close = el('button', 'pbw-close', '×'); close.type = 'button'; close.setAttribute('aria-label', 'Close');
     close.addEventListener('click', hide);
     head.appendChild(icon); head.appendChild(title); head.appendChild(close);
     card.appendChild(head);
 
-    if (!standalone) {
+    if (!standalone && otherBrowser) {
+      var note = el('p');
+      note.appendChild(document.createTextNode('The panel works in ' + otherBrowser + '. For a full-screen app on iOS 15, open this address in '));
+      note.appendChild(el('b', '', 'Safari'));
+      note.appendChild(document.createTextNode(' and use Share, then Add to Home Screen. Turning the iPhone sideways hides most of ' + otherBrowser + '\u2019s bars.'));
+      card.appendChild(note);
+    } else if (!standalone) {
       var tip = el('p');
       tip.appendChild(document.createTextNode('For a full-screen panel, tap the '));
       tip.appendChild(el('b', '', 'Share'));
