@@ -6,13 +6,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="PhoneBox">
-<meta name="theme-color" content="#0b0d12">
+<meta name="apple-mobile-web-app-title" content="Megadeth">
+<meta name="theme-color" content="#030303">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" href="/favicon.ico">
 <link rel="manifest" href="/manifest.webmanifest">
-<title>PhoneBox</title>
+<title>Megadeth</title>
+<link rel="stylesheet" href="/theme-megadeth.css">
+<script>try { if (localStorage.getItem('pbw.theme') !== 'original') document.documentElement.classList.add('pbw-mega'); } catch (_) { document.documentElement.classList.add('pbw-mega'); }</script>
 <style>
   :root { --bg: #0b0d12; --card: #151920; --line: #262c37; --text: #e8ebf1; --dim: #8b94a5; --accent: #2dd4bf; --bad: #fda4af; }
   * { box-sizing: border-box; }
@@ -53,13 +55,20 @@
   button.quiet { background: none; color: var(--dim); font-weight: 500; font-size: 14px; min-height: 44px; margin-top: 4px; }
   #error { color: var(--bad); font-size: 14px; margin: 10px 0 0; min-height: 20px; }
   footer { color: #5d6676; font-size: 12px; text-align: center; margin-top: 16px; }
+  /* the Megadeth theme (the default; theme-megadeth.css holds the font and colours) */
+  html.pbw-mega body { background: radial-gradient(120% 60% at 50% 110%, rgba(224, 16, 32, .45), transparent 65%) fixed, #030303; }
+  html.pbw-mega #brand { font-family: var(--pbw-metal-font); font-weight: 400; font-size: 30px; letter-spacing: .03em; }
+  html.pbw-mega header img { border-radius: 6px; box-shadow: 0 0 0 1px rgba(224, 16, 32, .7), 0 0 14px rgba(224, 16, 32, .5); }
+  html.pbw-mega section { border-radius: 6px; border-top: 2px solid #e01020; background: linear-gradient(180deg, #19191b, #0b0b0c); }
+  html.pbw-mega button:not(.quiet) { background: radial-gradient(circle at 50% 30%, #ff3a3a, #b0000c 75%); color: #fff; border-radius: 6px; }
+  html.pbw-mega input:focus { border-color: #e01020; box-shadow: 0 0 0 3px rgba(224, 16, 32, .25); }
 </style>
 </head>
 <body>
 <main>
   <header>
     <img src="/apple-touch-icon.png" alt="">
-    <h1>PhoneBox<small id="sub">Panel for your computer</small></h1>
+    <h1><span id="brand">PhoneBox</span><small id="sub">Panel for your computer</small></h1>
   </header>
 
   <section id="install" hidden>
@@ -70,7 +79,7 @@
         <svg class="share" viewBox="0 0 15 17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 11V1.5M4.5 4l3-3 3 3M4 7H2.5v8.5h10V7H11"/></svg>
         at the bottom of Safari.</li>
       <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
-      <li>Open <b>PhoneBox</b> from the Home Screen and enter the code there.</li>
+      <li>Open <b class="brand-name">PhoneBox</b> from the Home Screen and enter the code there.</li>
     </ol>
     <p>iOS keeps a Home Screen app separate from Safari, so the code is entered in the app, not here.</p>
     <button class="quiet" id="stay" type="button">Use it in Safari instead</button>
@@ -94,12 +103,16 @@
     </form>
   </section>
 
-  <footer>PhoneBox Web · works on this Wi-Fi network only</footer>
+  <footer><span class="brand-name">PhoneBox</span> · works on this Wi-Fi network only</footer>
 </main>
 <script>
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
+  if (document.documentElement.classList.contains('pbw-mega')) {
+    $('brand').textContent = 'Megadeth';
+    [].forEach.call(document.querySelectorAll('.brand-name'), function (n) { n.textContent = 'Megadeth'; });
+  }
   var standalone = window.navigator.standalone === true
     || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   var input = $('digits'), go = $('go'), error = $('error');

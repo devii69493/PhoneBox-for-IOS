@@ -50,9 +50,16 @@ while you use the panel.
 
 ### On the iPhone
 
-- **Megadeth theme** (the default): black steel, chrome and blood red, a chrome clock, and a start-up screen with a
-  Megadeth *album of the day*. Switch to PhoneBox's original look under **Theme** in the menu. No band artwork,
-  logo or lettering is included: the headline face is Metal Mania (SIL Open Font License, bundled).
+- **Megadeth theme** (the default): riveted black-steel cards with a blood-red edge, chrome clock and numbers,
+  metal lettering, barbed wire, red smoke, and *Megadeth* in place of the PhoneBox name (start-up screen, menu,
+  Home Screen name and icon). The start-up screen and menu show a Megadeth *album of the day* with its cover, and
+  the album's title sits faded behind the pages. The iPhone's pages are named after songs: Peace Sells, Symphony
+  of Destruction, Rust in Peace, Hangar 18, Holy Wars and Sweating Bullets. Switch to PhoneBox's original look
+  under **Theme** in the menu.
+  No band artwork is stored in this project: the barbed wire, rivets and icon are drawn here, the headline face is
+  Metal Mania (SIL Open Font License, bundled), and album covers are looked up in Apple's public iTunes catalogue by
+  the helper when first shown and kept only in its settings folder on the Mac.
+- **AI page:** Claude only; Codex is left out of the quota cards, the clock's status line and the sessions list.
 - **The menu:** the **⋯** button in the bottom-right corner (or a three-finger tap): album of the day, theme, keep
   the screen awake, reload, disconnect.
 - **Pages made for the iPhone:** Home, System, Music, AI, Focus and Controls, laid out for the small upright screen

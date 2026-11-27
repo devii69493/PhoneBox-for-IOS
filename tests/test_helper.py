@@ -278,6 +278,13 @@ class HelperTests(unittest.TestCase):
             impostor.close()
         self.agent = FakeAgent(*self.cert)
 
+    def test_cover_needs_a_connected_phone(self):
+        self.assertEqual(self.call('GET', '/pbw/cover?n=3')[0].status, 401)
+        cookie = self.connect()
+        for bad in ('n=99', 'n=-1', 'n=x', ''):
+            self.assertEqual(self.call('GET', '/pbw/cover?' + bad, headers={'Cookie': cookie})[0].status, 404, bad)
+        self.assertEqual(len(self.app.store.data['phones']), 1)
+
     # ----- the panel's files
     def test_static_files(self):
         reply, data = self.call('GET', '/main.js', headers={'Accept-Encoding': 'gzip'})

@@ -30,6 +30,8 @@
     if (meta) meta.setAttribute('content', theme === 'megadeth' ? '#050505' : '#0b0d12');
   }
   applyTheme();
+  var NAME = theme === 'megadeth' ? 'Megadeth' : 'PhoneBox';
+  if (theme === 'megadeth') document.title = 'Megadeth';
 
   // ---------------------------------------------------------------- network speed unit
   // Mbps (bits, like speed tests and internet plans) unless the menu says MB/s (bytes, PhoneBox's own unit).
@@ -61,7 +63,9 @@
     var now = new Date();
     var day = Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
     var a = ALBUMS[day % ALBUMS.length];
-    return { title: a[0], year: a[1], note: a[2], number: (day % ALBUMS.length) + 1 };
+    var index = day % ALBUMS.length;
+    // the cover comes from the helper, which looks it up in Apple's catalogue the first time (none is stored here)
+    return { title: a[0], year: a[1], note: a[2], number: index + 1, cover: '/pbw/cover?n=' + index };
   }
 
   // ---------------------------------------------------------------- visible height
@@ -137,7 +141,7 @@
     var v = document.createElement('video');
     v.setAttribute('playsinline', '');
     v.setAttribute('webkit-playsinline', '');
-    v.setAttribute('title', 'PhoneBox');
+    v.setAttribute('title', NAME);
     v.setAttribute('aria-hidden', 'true');
     v.src = AWAKE_SRC;
     v.style.cssText = 'position:fixed;left:-10px;top:-10px;width:1px;height:1px;opacity:.01;pointer-events:none';
@@ -185,7 +189,7 @@
     card.textContent = '';
     var head = el('div', 'pbw-head');
     var icon = el('img'); icon.src = 'apple-touch-icon.png'; icon.alt = '';
-    var title = el('b', '', 'PhoneBox');
+    var title = el('b', '', NAME);
     title.appendChild(el('small', '', standalone ? 'Home Screen app' : 'Open in ' + (otherBrowser || 'Safari')));
     var close = el('button', 'pbw-close', '×'); close.type = 'button'; close.setAttribute('aria-label', 'Close');
     close.addEventListener('click', hide);
@@ -204,14 +208,21 @@
       tip.appendChild(el('b', '', 'Share'));
       tip.appendChild(document.createTextNode(' button in Safari, then '));
       tip.appendChild(el('b', '', 'Add to Home Screen'));
-      tip.appendChild(document.createTextNode('. Open PhoneBox from the new icon and connect once more there: iOS keeps a Home Screen app separate from Safari.'));
+      tip.appendChild(document.createTextNode('. Open ' + NAME + ' from the new icon and connect once more there: iOS keeps a Home Screen app separate from Safari.'));
       card.appendChild(tip);
     }
     var album = albumOfTheDay();
     var albumRow = el('div', 'pbw-album');
-    albumRow.appendChild(el('small', '', 'Album of the day \u00b7 No. ' + album.number + ' of ' + ALBUMS.length));
-    albumRow.appendChild(el('b', 'pbw-metal', album.title));
-    albumRow.appendChild(el('span', '', album.year + (album.note ? ' \u00b7 ' + album.note : '')));
+    var cover = el('img', 'pbw-cover');
+    cover.alt = '';
+    cover.onerror = function () { cover.style.display = 'none'; };
+    cover.src = album.cover;
+    var words = el('div');
+    words.appendChild(el('small', '', 'Album of the day \u00b7 No. ' + album.number + ' of ' + ALBUMS.length));
+    words.appendChild(el('b', 'pbw-metal', album.title));
+    words.appendChild(el('span', '', album.year + (album.note ? ' \u00b7 ' + album.note : '')));
+    albumRow.appendChild(cover);
+    albumRow.appendChild(words);
     card.appendChild(albumRow);
 
     card.appendChild(row('Theme', theme === 'megadeth' ? 'Black steel and blood red.' : 'PhoneBox\u2019s own colours.',
@@ -270,7 +281,7 @@
   function addMenuButton() {
     menuButton = el('button', 'pbw-menu-btn');
     menuButton.type = 'button';
-    menuButton.setAttribute('aria-label', 'PhoneBox menu');
+    menuButton.setAttribute('aria-label', NAME + ' menu');
     menuButton.textContent = '\u22ef';
     menuButton.addEventListener('click', function (e) { e.stopPropagation(); show(); });
     ['touchstart', 'touchend', 'pointerdown', 'pointerup'].forEach(function (type) {
@@ -286,8 +297,13 @@
     var album = albumOfTheDay();
     var s = el('div', 'pbw-splash');
     s.setAttribute('aria-hidden', 'true');
-    s.appendChild(el('div', 'pbw-splash-name pbw-metal pbw-chrome-text', 'PhoneBox'));
+    var cover = el('img', 'pbw-splash-cover');
+    cover.alt = '';
+    cover.onerror = function () { cover.style.display = 'none'; };
+    cover.src = album.cover;
+    s.appendChild(el('div', 'pbw-splash-name pbw-metal pbw-chrome-text', 'Megadeth'));
     s.appendChild(el('div', 'pbw-splash-rule'));
+    s.appendChild(cover);
     s.appendChild(el('small', '', 'Album of the day'));
     s.appendChild(el('div', 'pbw-splash-album pbw-metal', album.title));
     s.appendChild(el('span', '', String(album.year)));
@@ -318,7 +334,41 @@
 
   window.PhoneBoxWeb = { menu: show, standalone: standalone, album: albumOfTheDay };
 
-  function start() { addMenuButton(); splash(); }
+  // Megadeth theme: barbed wire along the top and bottom, and the album of the day as a huge faded title behind the
+  // pages (theme-megadeth.css draws them; the Original theme hides them)
+  function decorate() {
+    ['top', 'bottom'].forEach(function (where) {
+      var wire = el('div', 'pbw-wire ' + where);
+      wire.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(wire);
+    });
+    var mark = el('div', 'pbw-watermark', albumOfTheDay().title);
+    mark.setAttribute('aria-hidden', 'true');
+    document.body.insertBefore(mark, document.body.firstChild);
+  }
+
+  // ---------------------------------------------------------------- AI tools left out
+  // Sessions from these tools are hidden on the iPhone (the AI page's quota cards and the clock leave them out through
+  // their Providers setting in PhoneBox). The sessions widget has no setting for it, so rows marked with the tool go.
+  var HIDDEN_TOOLS = ['codex'];
+  function hideTools(root) {
+    if (!root || !root.querySelectorAll) return;
+    HIDDEN_TOOLS.forEach(function (tool) {
+      var marks = root.querySelectorAll('.sess .tl.' + tool);
+      for (var i = 0; i < marks.length; i++) {
+        var row = marks[i].closest('.sess');
+        if (row && row.style.display !== 'none') row.style.display = 'none';
+      }
+    });
+  }
+  function watchTools() {
+    hideTools(document.body);
+    new MutationObserver(function (records) {
+      for (var i = 0; i < records.length; i++) hideTools(records[i].target);
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+
+  function start() { decorate(); addMenuButton(); splash(); watchTools(); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 
   // the first time, and whenever the panel is still running in a Safari tab, say how to get it full screen

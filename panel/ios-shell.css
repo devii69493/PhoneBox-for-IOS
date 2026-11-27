@@ -88,3 +88,14 @@ html.pbw-mega #pbwSheet .pbw-album { border-color: rgba(208, 20, 31, .4); backgr
 @-webkit-keyframes pbw-bar { 0% { -webkit-transform: translateX(-110%); } 100% { -webkit-transform: translateX(260%); } }
 @keyframes pbw-bar { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
 @media (orientation: landscape) and (max-height: 420px) { .pbw-splash-name { font-size: 52px; } .pbw-splash-rule { margin: 8px 0 10px; } .pbw-splash-bar { margin-top: 16px; } }
+
+/* ---------- album covers (from the helper) ---------- */
+#pbwSheet .pbw-album { display: flex; gap: 12px; align-items: center; }
+#pbwSheet .pbw-album > div { min-width: 0; }
+#pbwSheet .pbw-cover { flex: none; width: 76px; height: 76px; border-radius: 4px; object-fit: cover; background: #111; }
+html.pbw-mega #pbwSheet .pbw-cover { box-shadow: 0 0 0 1px rgba(224, 16, 32, .7), 0 0 14px rgba(224, 16, 32, .45); }
+.pbw-splash-cover {
+  width: 46vmin; height: 46vmin; max-width: 200px; max-height: 200px; margin: 0 0 14px; border-radius: 4px; object-fit: cover;
+  box-shadow: 0 0 0 1px rgba(224, 16, 32, .75), 0 12px 30px rgba(0, 0, 0, .8), 0 0 30px rgba(224, 16, 32, .45);
+}
+@media (orientation: landscape) and (max-height: 420px) { .pbw-splash-cover { display: none; } }

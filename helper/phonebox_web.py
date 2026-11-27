@@ -336,6 +336,7 @@ class App:
         self.reach_cache = None
         self.address = None  # --address: the name or IP the iPhone should use, when it cannot be worked out
         self.device_id = DEFAULT_DEVICE  # --device: the device name PhoneBox sees (Settings › Phones)
+        self.covers = Covers(Path(store.path).parent / 'covers')
 
     # ----- the agent pairing
     def pair_agent(self, text):
@@ -476,6 +477,94 @@ class App:
         # Settings › Phones can give it pages of its own: the ones laid out for a small upright screen.
         return {'X-PhoneBox-App': VERSION, 'X-PhoneBox-Platform': 'ios', 'X-PhoneBox-Model': 'iPhone (Safari)',
                 'X-PhoneBox-Device': self.device_id}
+
+
+# --------------------------------------------------------------------------------------------------- album covers
+# The Megadeth theme's album of the day shows the album's cover. Covers are not stored in this project: the helper looks
+# each one up in Apple's public iTunes Search API the first time it is asked for, then keeps it in its settings folder.
+# The list must match ALBUMS in web/shell/ios-shell.js (same order).
+ALBUMS = [
+    'Killing Is My Business... and Business Is Good!', "Peace Sells... but Who's Buying?", 'So Far, So Good... So What!',
+    'Rust in Peace', 'Countdown to Extinction', 'Youthanasia', 'Cryptic Writings', 'Risk', 'The World Needs a Hero',
+    'The System Has Failed', 'United Abominations', 'Endgame', 'Th1rt3en', 'Super Collider', 'Dystopia',
+    'The Sick, the Dying... and the Dead!',
+]
+
+
+def _plain(text):
+    return re.sub(r'[^a-z0-9]', '', text.lower().replace('\u2019', "'"))
+
+
+class Covers:
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        self.lock = threading.Lock()
+        self.misses = {}  # album number -> time of the last failed lookup, so a missing cover is not asked for constantly
+
+    def get(self, number):
+        """The cover of album `number` as (content type, bytes), or None."""
+        path = self.folder / ('%02d.jpg' % number)
+        if path.exists():
+            return 'image/jpeg', path.read_bytes()
+        with self.lock:
+            if path.exists():
+                return 'image/jpeg', path.read_bytes()
+            if time.time() - self.misses.get(number, 0) < 600:
+                return None
+            data = self._fetch(ALBUMS[number])
+            if data is None:
+                self.misses[number] = time.time()
+                return None
+            self.folder.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix('.tmp')
+            tmp.write_bytes(data)
+            os.replace(str(tmp), str(path))
+            return 'image/jpeg', data
+
+    @staticmethod
+    def _get(url, limit):
+        parts = urlsplit(url)
+        if parts.scheme != 'https' or not (parts.hostname == 'itunes.apple.com' or (parts.hostname or '').endswith('.mzstatic.com')):
+            return None
+        conn = http.client.HTTPSConnection(parts.hostname, timeout=8, context=ssl.create_default_context())
+        try:
+            conn.request('GET', parts.path + ('?' + parts.query if parts.query else ''), headers={'User-Agent': 'PhoneBoxWeb/' + VERSION})
+            reply = conn.getresponse()
+            data = reply.read(limit + 1)
+            return data if reply.status == 200 and len(data) <= limit else None
+        except (OSError, http.client.HTTPException):
+            return None
+        finally:
+            conn.close()
+
+    MEGADETH = 488289  # Megadeth's artist number in Apple's catalogue
+
+    def _catalogue(self):
+        """Megadeth's albums from Apple (name, artwork address), from the artist lookup, which is complete where a
+        keyword search is not; asked for at most once an hour."""
+        if getattr(self, '_list', None) is not None and time.time() - self._list_at < 3600:
+            return self._list
+        raw = self._get('https://itunes.apple.com/lookup?id=%d&entity=album&limit=200&country=us' % self.MEGADETH, 2 << 20)
+        try:
+            rows = [r for r in json.loads(raw)['results'] if r.get('wrapperType') == 'collection'] if raw else []
+        except (ValueError, KeyError, TypeError):
+            rows = []
+        self._list = [(r.get('collectionName', ''), r.get('artworkUrl100')) for r in rows if r.get('artworkUrl100')]
+        self._list_at = time.time()
+        return self._list
+
+    def _fetch(self, album):
+        want = _plain(album)
+        best = None
+        for name, art in self._catalogue():
+            plain = _plain(name)
+            # the album itself first, then an edition of it ("Dystopia (Bonus Track Version)"), shortest name winning
+            score = (3 if plain == want else 2 if plain.startswith(want) else 0, -len(plain))
+            if score[0] and (best is None or score > best[0]):
+                best = (score, art)
+        if best is None:
+            return None
+        return self._get(best[1].replace('100x100bb', '600x600bb'), 4 << 20)
 
 
 def agent_path(method, target, has_panel_header):
@@ -663,6 +752,18 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == '/connect':
             return self.serve_file(app.pages / 'connect.html')
+        if path == '/pbw/cover':
+            # album covers for the Megadeth theme: only for a connected iPhone (or this computer)
+            if not self.is_local() and app.phone_for(self.headers.get('Cookie')) is None:
+                return self.reply(401, 'text/plain; charset=utf-8', 'Not connected')
+            query = dict(parse_qsl(urlsplit(target).query))
+            number = query.get('n', '')
+            if not number.isdigit() or not 0 <= int(number) < len(ALBUMS):
+                return self.reply(404, 'text/plain; charset=utf-8', 'Not found')
+            found = app.covers.get(int(number))
+            if found is None:
+                return self.reply(404, 'text/plain; charset=utf-8', 'No cover')
+            return self.reply(200, found[0], found[1], {'Cache-Control': 'private, max-age=2592000'})
         if path == '/connect/state':
             return self.reply_json(200, {'connected': app.phone_for(self.headers.get('Cookie')) is not None,
                                          'computer': app.agent.name if app.agent else None})
@@ -745,6 +846,12 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        # an iPhone that locks, sleeps or leaves the Wi-Fi drops its connections: normal, not worth a traceback
+        if isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError, ConnectionAbortedError, TimeoutError)):
+            return
+        super().handle_error(request, client_address)
     allow_reuse_address = True
     request_queue_size = 64
     verbose = False
