@@ -31,6 +31,12 @@
   }
   applyTheme();
 
+  // ---------------------------------------------------------------- network speed unit
+  // Mbps (bits, like speed tests and internet plans) unless the menu says MB/s (bytes, PhoneBox's own unit).
+  // The build taught the panel's formatter to read this.
+  var bits = store.get('units') !== 'bytes';
+  window.__pbwBits = bits;
+
   // ---------------------------------------------------------------- album of the day
   // Megadeth's studio albums, one a day in turn. Titles and years only, plus a note where it is well known.
   var ALBUMS = [
@@ -214,6 +220,11 @@
         store.set('theme', theme);
         // the panel reads its colours once, when it draws its widgets (charts, rings): a reload repaints them all
         window.location.reload();
+      }));
+    card.appendChild(row('Network speed', bits ? 'Megabits per second, as speed tests show it.' : 'Megabytes per second, as PhoneBox shows it (8\u00d7 smaller).',
+      bits ? 'Mbps' : 'MB/s', '', function () {
+        store.set('units', bits ? 'bytes' : 'bits');
+        window.location.reload(); // the widgets format their numbers when they draw
       }));
     card.appendChild(row('Keep the screen awake',
       awake.wanted ? (awake.running ? 'On. Music playing on this iPhone is paused while the panel is open.' : 'Tap the panel once to start it.')

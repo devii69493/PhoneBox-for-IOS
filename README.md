@@ -58,6 +58,8 @@ while you use the panel.
 - **Pages made for the iPhone:** Home, System, Music, AI, Focus and Controls, laid out for the small upright screen
   so nothing is cramped or half empty. The helper calls every iPhone `iphone`, and PhoneBox's **Settings › Phones**
   gives that device these six `iph-*` pages; edit them under **Pages** like any other.
+- **Network speed in Mbps** (megabits per second, as speed tests and internet plans count it). PhoneBox itself
+  shows MB/s (megabytes, 8 times smaller); switch back under **Network speed** in the menu.
 - **Connection banner:** if the Mac drops off the network, a banner says so and disappears once it is back.
 
 - **Three-finger tap** opens a small menu: keep the screen awake, reload, disconnect.

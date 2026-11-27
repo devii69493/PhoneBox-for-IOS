@@ -255,6 +255,15 @@ function buildJs(rel) {
     // black. The lookbehind only keeps an emoji that is the tail of a joined sequence from becoming an icon.
     if (code.split(LOOKBEHIND).length !== 2) throw new Error('main.js: the emoji RegExp is not where the build expects it');
     code = code.replace(LOOKBEHIND, "const EMOJI_RE = __pbRegExp('(?<!\\\\u200D)(' + ");
+    // Network speed in bits per second (Mbps, as speed tests and internet plans count it) when the iPhone's menu
+    // asks for it: ios-shell.js sets window.__pbwBits. Otherwise the panel's own bytes per second (MB/s).
+    const RATE = "export function fmtRate(bps) {\n  if (bps == null) return ['\u2014', ''];\n";
+    if (code.split(RATE).length !== 2) throw new Error('main.js: fmtRate is not where the build expects it');
+    code = code.replace(RATE, RATE + "  if (window.__pbwBits) {\n    const b = bps * 8;\n"
+      + "    if (b >= 1e9) return [(b / 1e9).toFixed(1), 'Gbps'];\n"
+      + "    if (b >= 1e6) return [(b / 1e6).toFixed(b >= 1e8 ? 0 : 1), 'Mbps'];\n"
+      + "    if (b >= 1e3) return [(b / 1e3).toFixed(0), 'Kbps'];\n"
+      + "    return [Math.round(b).toString(), 'bps'];\n  }\n");
     code = 'const __pbRegExp = (source, flags) => { try { return new RegExp(source, flags); } '
       + "catch (_) { return new RegExp(source.replace(/\\(\\?<[!=][^)]*\\)/g, ''), flags); } };\n" + code;
   }
