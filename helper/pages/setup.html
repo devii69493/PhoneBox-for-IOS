@@ -13,60 +13,78 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text); }
   body { font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif; padding: 32px 20px 48px; }
-  main { max-width: 760px; margin: 0 auto; }
-  header { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+  main { max-width: 780px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
   header img { width: 48px; height: 48px; border-radius: 11px; }
+  header div { flex: 1; }
   h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
   header p { margin: 2px 0 0; color: var(--dim); font-size: 14px; }
+  .update { display: block; margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: rgba(45, 212, 191, .1);
+    border: 1px solid rgba(45, 212, 191, .35); color: var(--text); text-decoration: none; font-size: 14px; }
+  .update b { color: var(--accent); }
   section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; margin-bottom: 14px; }
   .step { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
   .step i { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #1f2530; color: var(--soft); font: 600 13px/24px inherit; font-style: normal; text-align: center; }
   .step.done i { background: rgba(74, 222, 128, .16); color: var(--good); }
+  .step.done i::before { content: "\2713"; }
+  .step.done i span { display: none; }
   h2 { margin: 0; font-size: 17px; font-weight: 600; }
   p { margin: 0 0 12px; color: var(--soft); }
   ol { margin: 0 0 14px; padding-left: 20px; color: var(--soft); }
   ol li { margin-bottom: 4px; }
   b { color: var(--text); font-weight: 600; }
   code { font: 13px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: #0f1218; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: var(--text); word-break: break-all; }
-  .row { display: flex; gap: 10px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   input[type=text] {
-    flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #343c4a; background: #0f1218; color: var(--text);
+    flex: 1; min-width: 220px; height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid #343c4a; background: #0f1218; color: var(--text);
     font: 13px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; outline: none;
   }
-  input[type=text]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(45, 212, 191, .18); }
+  input[type=text]:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(45, 212, 191, .18); }
   button {
     height: 42px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--accent); color: #04211d; font: 600 14px/1 inherit; cursor: pointer; white-space: nowrap;
   }
   button:disabled { opacity: .5; cursor: default; }
   button.quiet { background: #1f2530; color: var(--soft); font-weight: 500; height: 34px; padding: 0 12px; font-size: 13px; }
-  button.quiet:hover { background: #283040; color: var(--text); }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .note { font-size: 14px; margin: 10px 0 0; min-height: 21px; }
+  button.quiet:hover:not(:disabled) { background: #283040; color: var(--text); }
+  button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  select { height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #343c4a; background: #0f1218; color: var(--text); font: 14px inherit; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--soft); font-size: 14px; }
+  details[open] summary { margin-bottom: 10px; }
+  .note { font-size: 14px; margin: 10px 0 0; min-height: 0; }
+  .note:empty { display: none; }
   .note.bad { color: var(--bad); }
+  .note.good { color: var(--good); }
   .note.warn { color: var(--warn); }
-  .note.warn code i { font-style: italic; color: var(--soft); }
+  .hint { color: var(--dim); font-size: 13px; margin: 8px 0 0; }
   .linked { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .linked .who { flex: 1; min-width: 200px; }
   .linked .who b { font-size: 16px; }
   .linked .who small { display: block; color: var(--dim); font-size: 13px; }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); margin-right: 7px; }
   .dot.ok { background: var(--good); } .dot.off { background: var(--bad); }
+  .check { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 14px; margin: 0 0 12px; }
   .phone { display: grid; grid-template-columns: 168px 1fr; gap: 24px; align-items: center; }
   .qr { width: 168px; height: 168px; border-radius: 12px; background: #fff; padding: 6px; }
   .qr svg { display: block; width: 100%; height: 100%; }
   .urls code { display: inline-block; margin: 0 6px 6px 0; font-size: 14px; padding: 3px 8px; }
-  .code { display: flex; align-items: center; gap: 16px; margin-top: 6px; }
+  .code { display: flex; align-items: center; gap: 16px; margin-top: 6px; flex-wrap: wrap; }
   .digits { font: 650 38px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .14em; color: var(--text); font-variant-numeric: tabular-nums; }
   .code small { color: var(--dim); font-size: 13px; }
-  ul.phones { list-style: none; margin: 0; padding: 0; }
-  ul.phones li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-  ul.phones li:first-child { border-top: 0; padding-top: 0; }
-  ul.phones span { flex: 1; }
-  ul.phones small { display: block; color: var(--dim); font-size: 13px; }
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  ul.list li:first-child { border-top: 0; padding-top: 0; }
+  ul.list li > span { flex: 1; min-width: 0; }
+  ul.list small { display: block; color: var(--dim); font-size: 13px; }
   .empty { color: var(--dim); margin: 0; }
+  .toggle { position: relative; width: 46px; height: 28px; flex: none; padding: 0; border-radius: 14px; background: #2a313d; }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #cfd5de; transition: transform .15s; }
+  .toggle.on { background: var(--accent); }
+  .toggle.on::after { transform: translateX(18px); background: #fff; }
   footer { color: #5d6676; font-size: 13px; margin-top: 20px; }
+  footer p { color: inherit; margin: 0 0 6px; }
   [hidden] { display: none !important; }
-  @media (max-width: 560px) { .phone { grid-template-columns: 1fr; } .row { flex-direction: column; } }
+  @media (max-width: 560px) { .phone { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -78,25 +96,35 @@
       <p>The PhoneBox panel in Safari, for an iPhone that cannot run the app.</p>
     </div>
   </header>
+  <a class="update" id="update" href="#" target="_blank" rel="noopener" hidden></a>
 
   <section>
-    <div class="step" id="step1"><i>1</i><h2>Link this helper to PhoneBox</h2></div>
+    <div class="step" id="step1"><i><span>1</span></i><h2>Link this helper to PhoneBox</h2></div>
     <div id="unlinked">
-      <ol>
-        <li>Open the PhoneBox settings at <code>http://127.0.0.1:8765</code>.</li>
-        <li>Under <b>General › Wi-Fi &amp; Tailscale</b>, switch on <b>Let the phone connect without the USB cable</b>, click <b>Save</b>, then <b>Restart to apply</b>.</li>
-        <li>Choose <b>Pair a phone over Wi-Fi</b> and copy the pairing link shown with the QR code.</li>
-        <li>Paste it here within five minutes.</li>
-      </ol>
-      <form class="row" id="pairForm">
-        <input type="text" id="link" placeholder="https://ersinkoc.github.io/phonebox/pair/#v=1&amp;fp=…" aria-label="Pairing link" spellcheck="false" autocomplete="off">
-        <button type="submit" id="pairBtn">Link</button>
-      </form>
-      <p class="note bad" id="pairNote" role="alert"></p>
+      <p>The PhoneBox desktop app must be running on this computer.</p>
+      <div class="row">
+        <button type="button" id="autoLink">Link with PhoneBox</button>
+      </div>
+      <p class="hint">This switches on PhoneBox's <b>Wi-Fi &amp; Tailscale</b> pairing if it is off (PhoneBox restarts once), then
+        links without any copying. PhoneBox's settings are backed up first.</p>
+      <p class="note bad" id="autoNote" role="alert"></p>
+      <details>
+        <summary>Link by hand instead</summary>
+        <ol>
+          <li>Open the PhoneBox settings at <code>http://127.0.0.1:8765</code>.</li>
+          <li>Under <b>General › Wi-Fi &amp; Tailscale</b>, switch on <b>Let the phone connect without the USB cable</b>, click <b>Save</b>, then <b>Restart to apply</b>.</li>
+          <li>Choose <b>Pair a phone over Wi-Fi</b>, copy the pairing link and paste it here within five minutes.</li>
+        </ol>
+        <form class="row" id="pairForm">
+          <input type="text" id="link" placeholder="https://ersinkoc.github.io/phonebox/pair/#v=1&amp;fp=…" aria-label="Pairing link" spellcheck="false" autocomplete="off">
+          <button type="submit" id="pairBtn">Link</button>
+        </form>
+        <p class="note bad" id="pairNote" role="alert"></p>
+      </details>
     </div>
     <div id="linked" hidden>
       <div class="linked">
-        <div class="who"><b id="pcName"></b><small>Check code <span id="pcCheck"></span> · it should match the one PhoneBox showed</small></div>
+        <div class="who"><b id="pcName"></b><small>Check code <span id="pcCheck"></span> · it matches the one in PhoneBox's pairing window</small></div>
         <button class="quiet" id="unlink" type="button">Unlink</button>
       </div>
       <p class="note" id="reach"></p>
@@ -104,7 +132,16 @@
   </section>
 
   <section>
-    <div class="step" id="step2"><i>2</i><h2>Open it on the iPhone</h2></div>
+    <div class="step" id="step2"><i><span>2</span></i><h2>Give the iPhone its own pages</h2></div>
+    <p>Six pages laid out for a small upright screen: home, system, music (with a sleep timer and up next), AI, focus
+      and controls. Your other pages and phones are not changed.</p>
+    <label class="check"><input type="checkbox" id="songNames"> Name them after Megadeth songs (for the fan theme)</label>
+    <div class="row"><button type="button" id="pagesBtn">Create the iPhone pages</button></div>
+    <p class="note" id="pagesNote" role="status"></p>
+  </section>
+
+  <section>
+    <div class="step" id="step3"><i><span>3</span></i><h2>Open it on the iPhone</h2></div>
     <p>The iPhone must be on the same Wi-Fi network as this computer.</p>
     <div class="phone" id="phoneBox">
       <div class="qr" id="qr" role="img" aria-label="QR code for the iPhone address"></div>
@@ -113,20 +150,41 @@
           <p>Point the iPhone's Camera at the code, or type the address into Safari:</p>
           <p class="urls" id="urls"></p>
         </div>
-        <p class="note warn" id="noNet" hidden>This computer's home-network address could not be worked out. Check that it is on Wi-Fi; on the iPhone, open <code>http://<i>this computer's IP address</i>:<span id="portNo"></span></code> in Safari.</p>
+        <p class="note warn" id="noNet" hidden>This computer's home-network address could not be worked out. Check that it is on Wi-Fi or a cable; on the iPhone, open <code>http://<i>this computer's IP address</i>:<span id="portNo"></span></code> in Safari.</p>
         <p style="margin:12px 0 4px">Then enter this code on the iPhone:</p>
         <div class="code"><span class="digits" id="digits">······</span><small id="codeNote"></small></div>
       </div>
     </div>
+    <p class="hint">For a full-screen app: in Safari, tap <b>Share › Add to Home Screen</b>, open it from the Home Screen and enter a code there.</p>
   </section>
 
   <section>
-    <div class="step" id="step3"><i>3</i><h2>Connected iPhones</h2></div>
-    <ul class="phones" id="phones"></ul>
+    <div class="step" id="step4"><i><span>4</span></i><h2>Connected iPhones</h2></div>
+    <ul class="list" id="phones"></ul>
     <p class="empty" id="noPhones">None yet.</p>
   </section>
 
-  <footer id="foot"></footer>
+  <section>
+    <h2 style="margin-bottom:12px">Settings</h2>
+    <ul class="list">
+      <li><span>Look on the iPhone<small>Each iPhone can still change it in its ⋯ menu.</small></span>
+        <select id="theme" aria-label="Look on the iPhone">
+          <option value="original">PhoneBox (original)</option>
+          <option value="megadeth">Megadeth (unofficial fan theme)</option>
+        </select></li>
+      <li><span>Start when I log in<small>The helper runs in the background and restarts itself if it stops.</small></span>
+        <button type="button" class="toggle" id="autostart" role="switch" aria-label="Start when I log in"></button></li>
+      <li id="awakeRow" hidden><span>Keep this Mac awake<small>Otherwise the iPhone loses the panel when the Mac sleeps. The screen can still turn off.</small></span>
+        <button type="button" class="toggle" id="awake" role="switch" aria-label="Keep this Mac awake"></button></li>
+    </ul>
+    <p class="note" id="settingsNote" role="status"></p>
+  </section>
+
+  <footer>
+    <p id="foot"></p>
+    <p>The Megadeth look is an unofficial fan theme. It is not affiliated with or endorsed by Megadeth; band and album
+      names belong to their owners. Album covers are shown from Apple's public iTunes catalogue.</p>
+  </footer>
 </main>
 <script>
 'use strict';
@@ -146,21 +204,41 @@ const ago = (seconds) => {
   if (d < 129600) return Math.round(d / 3600) + ' hours ago';
   return Math.round(d / 86400) + ' days ago';
 };
+async function busy(button, label, work) {
+  const before = button.textContent;
+  button.disabled = true;
+  button.textContent = label;
+  try { return await work(); } finally { button.disabled = false; button.textContent = before; }
+}
 let lastQr = '';
+let state = null;
 
 function render(s) {
-  $('unlinked').hidden = !!s.agent;
-  $('linked').hidden = !s.agent;
-  $('step1').classList.toggle('done', !!s.agent && s.reachable === true);
-  if (s.agent) {
+  state = s;
+  const linked = !!s.agent;
+  $('unlinked').hidden = linked;
+  $('linked').hidden = !linked;
+  $('step1').classList.toggle('done', linked && s.reachable === true);
+  if (linked) {
     $('pcName').textContent = s.agent.name;
     $('pcCheck').textContent = s.agent.check;
     const reach = $('reach');
     reach.className = 'note' + (s.reachable ? '' : ' bad');
-    reach.replaceChildren();
     const dot = document.createElement('span');
     dot.className = 'dot ' + (s.reachable ? 'ok' : 'off');
-    reach.append(dot, s.reachable ? 'PhoneBox is answering.' : (s.problem || 'PhoneBox is not answering.'));
+    reach.replaceChildren(dot, s.reachable ? 'PhoneBox is answering.' : (s.problem || 'PhoneBox is not answering.'));
+  }
+
+  const pages = s.pages || {};
+  $('step2').classList.toggle('done', !!pages.installed);
+  $('pagesBtn').textContent = pages.installed ? 'Update the iPhone pages' : 'Create the iPhone pages';
+  $('pagesBtn').disabled = !pages.agentHere;
+  if (!pages.agentHere && !$('pagesNote').dataset.sticky) {
+    $('pagesNote').className = 'note warn';
+    $('pagesNote').textContent = 'PhoneBox is not running on this computer, so its pages cannot be changed from here.';
+  } else if (!$('pagesNote').dataset.sticky) {
+    $('pagesNote').textContent = pages.installed ? 'The iPhone has its own pages. Change them in PhoneBox under Pages (they start with iph-).' : '';
+    $('pagesNote').className = 'note';
   }
 
   $('qr').hidden = !s.urls.length;
@@ -179,7 +257,8 @@ function render(s) {
     : `New code in ${Math.floor(s.codeSeconds / 60)}:${String(s.codeSeconds % 60).padStart(2, '0')}. A code connects one iPhone.`;
 
   $('noPhones').hidden = s.phones.length > 0;
-  $('step2').classList.toggle('done', s.phones.length > 0);
+  $('step3').classList.toggle('done', s.phones.length > 0);
+  $('step4').classList.toggle('done', s.phones.length > 0);
   $('phones').replaceChildren(...s.phones.map((p) => {
     const li = document.createElement('li');
     const span = document.createElement('span');
@@ -195,7 +274,23 @@ function render(s) {
     li.append(span, remove);
     return li;
   }));
-  $('foot').textContent = `PhoneBox Web helper ${s.version}. Keep this helper running while the iPhone shows the panel; this page can be closed.`;
+
+  if (document.activeElement !== $('theme')) $('theme').value = s.theme;
+  if (!$('songNames').dataset.touched) $('songNames').checked = s.theme === 'megadeth';
+  $('autostart').classList.toggle('on', !!s.autostart);
+  $('autostart').setAttribute('aria-checked', String(!!s.autostart));
+  $('awakeRow').hidden = !(s.keepAwake && s.keepAwake.available);
+  $('awake').classList.toggle('on', !!(s.keepAwake && s.keepAwake.on));
+  $('awake').setAttribute('aria-checked', String(!!(s.keepAwake && s.keepAwake.on)));
+
+  const up = s.update || {};
+  $('update').hidden = !up.available;
+  if (up.available) {
+    $('update').href = up.url;
+    $('update').replaceChildren('A new version is out: ', Object.assign(document.createElement('b'), { textContent: up.latest }),
+      '. Run the installer again to update; your pairing and iPhones are kept.');
+  }
+  $('foot').textContent = `PhoneBox Web ${s.version}. This page can be closed; the helper keeps running.`;
 }
 
 async function refresh() {
@@ -207,30 +302,61 @@ async function refresh() {
   }
 }
 
-$('pairForm').addEventListener('submit', async (e) => {
+$('autoLink').addEventListener('click', () => busy($('autoLink'), 'Linking… (up to a minute)', async () => {
+  $('autoNote').textContent = '';
+  try { await post('/setup/auto-link'); } catch (err) { $('autoNote').textContent = err.message; }
+  await refresh();
+}));
+$('pairForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const link = $('link').value.trim();
-  const note = $('pairNote');
-  if (!link) { note.textContent = 'Paste the pairing link from the PhoneBox settings first.'; return; }
-  const btn = $('pairBtn');
-  btn.disabled = true;
-  btn.textContent = 'Linking…';
-  note.textContent = '';
-  try {
-    await post('/setup/pair', { link });
-    $('link').value = '';
+  if (!link) { $('pairNote').textContent = 'Paste the pairing link from the PhoneBox settings first.'; return; }
+  busy($('pairBtn'), 'Linking…', async () => {
+    $('pairNote').textContent = '';
+    try { await post('/setup/pair', { link }); $('link').value = ''; } catch (err) { $('pairNote').textContent = err.message; }
     await refresh();
-  } catch (err) {
-    note.textContent = err.message;
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Link';
-  }
+  });
 });
 $('unlink').addEventListener('click', async () => {
-  if (!confirm('Unlink this helper from PhoneBox? The iPhone will show no data until you link it again.')) return;
+  if (!confirm('Unlink this helper from PhoneBox? The iPhone shows no data until you link it again.')) return;
   try { await post('/setup/unpair'); } finally { refresh(); }
 });
+$('songNames').addEventListener('change', () => { $('songNames').dataset.touched = '1'; });
+$('pagesBtn').addEventListener('click', () => busy($('pagesBtn'), 'Saving…', async () => {
+  const note = $('pagesNote');
+  note.dataset.sticky = '1';
+  try {
+    const r = await post('/setup/pages', { megadeth: $('songNames').checked });
+    note.className = 'note good';
+    note.textContent = 'Done: ' + r.titles.join(', ') + '. Reload the panel on the iPhone to see them.';
+  } catch (err) {
+    note.className = 'note bad';
+    note.textContent = err.message;
+  }
+  setTimeout(() => { delete note.dataset.sticky; }, 8000);
+  await refresh();
+}));
+$('theme').addEventListener('change', async () => {
+  try {
+    await post('/setup/theme', { theme: $('theme').value });
+    $('settingsNote').className = 'note good';
+    $('settingsNote').textContent = 'Saved. iPhones that have not picked a look themselves show it after a reload.';
+  } catch (err) { $('settingsNote').className = 'note bad'; $('settingsNote').textContent = err.message; }
+  refresh();
+});
+for (const [id, path] of [['autostart', '/setup/autostart'], ['awake', '/setup/keep-awake']]) {
+  $(id).addEventListener('click', async () => {
+    const on = !$(id).classList.contains('on');
+    $(id).disabled = true;
+    try {
+      const r = await post(path, { on });
+      $('settingsNote').className = 'note good';
+      $('settingsNote').textContent = r.message || 'Saved.';
+    } catch (err) { $('settingsNote').className = 'note bad'; $('settingsNote').textContent = err.message; }
+    $(id).disabled = false;
+    refresh();
+  });
+}
 
 refresh();
 setInterval(refresh, 3000);

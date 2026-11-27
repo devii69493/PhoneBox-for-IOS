@@ -1,5 +1,6 @@
-node_modules/
 __pycache__/
+.DS_Store
 .upstream/
 *.pyc
-.DS_Store
+dist/
+node_modules/

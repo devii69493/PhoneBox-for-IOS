@@ -25,8 +25,10 @@ import mimetypes
 import os
 import re
 import secrets
+import shutil
 import socket
 import ssl
+import subprocess
 import sys
 import threading
 import time
@@ -39,8 +41,13 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import qr  # noqa: E402
+from autostart import Autostart  # noqa: E402
+from local_agent import AgentError, LocalAgent  # noqa: E402
+from updates import UpdateCheck  # noqa: E402
 
-VERSION = '0.1.0'
+THEMES = ('original', 'megadeth')  # the iPhone's default look; each iPhone can still choose in its menu
+
+VERSION = '1.0.0'
 DEFAULT_PORT = 8780
 DEFAULT_DEVICE = 'iphone'
 COOKIE = 'pbw'
@@ -289,19 +296,62 @@ def default_config_path():
     return base / 'config.json'
 
 
+class KeepAwake:
+    """On a Mac, stops the computer sleeping while the helper runs, so the iPhone keeps its panel (the screen may still
+    turn off). It is macOS's own `caffeinate -i`, tied to this process: it ends when the helper does."""
+
+    def __init__(self):
+        self.process = None
+
+    available = property(lambda self: sys.platform == 'darwin' and shutil.which('caffeinate') is not None)
+
+    def set(self, on):
+        if on and self.available and (self.process is None or self.process.poll() is not None):
+            self.process = subprocess.Popen(['caffeinate', '-i', '-w', str(os.getpid())],
+                                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        elif not on and self.process is not None:
+            self.process.terminate()
+            self.process = None
+
+    @property
+    def on(self):
+        return self.process is not None and self.process.poll() is None
+
+
+def default_log_path():
+    if sys.platform == 'darwin':
+        return Path.home() / 'Library' / 'Logs' / 'PhoneBox Web.log'
+    return default_config_path().parent / 'helper.log'
+
+
+def rotate_log(path, limit=1 << 20):
+    """Sends this process's output to `path`, moving a file over `limit` to `path`.1 first."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if path.exists() and path.stat().st_size > limit:
+            os.replace(str(path), str(path) + '.1')
+    except OSError:
+        pass
+    stream = open(path, 'a', encoding='utf-8', buffering=1)
+    sys.stdout = sys.stderr = stream
+    print('--- %s PhoneBox Web %s' % (time.strftime('%Y-%m-%d %H:%M:%S'), VERSION))
+
+
 class Store:
     """The helper's settings: the agent pairing (with its key) and the iPhones that may use the panel."""
 
     def __init__(self, path):
         self.path = Path(path)
         self.lock = threading.RLock()
-        self.data = {'agent': None, 'phones': {}}
+        self.data = {'agent': None, 'phones': {}, 'settings': {}}
         if self.path.exists():
             try:
                 loaded = json.loads(self.path.read_text(encoding='utf-8'))
                 if isinstance(loaded, dict):
                     self.data['agent'] = loaded.get('agent') if isinstance(loaded.get('agent'), dict) else None
                     self.data['phones'] = loaded.get('phones') if isinstance(loaded.get('phones'), dict) else {}
+                    self.data['settings'] = loaded.get('settings') if isinstance(loaded.get('settings'), dict) else {}
             except (OSError, ValueError):
                 print('The settings file could not be read and is ignored: %s' % self.path, file=sys.stderr)
 
@@ -337,6 +387,11 @@ class App:
         self.address = None  # --address: the name or IP the iPhone should use, when it cannot be worked out
         self.device_id = DEFAULT_DEVICE  # --device: the device name PhoneBox sees (Settings › Phones)
         self.covers = Covers(Path(store.path).parent / 'covers')
+        self.local = LocalAgent(backups=str(Path(store.path).parent / 'backups'))
+        self.updates = UpdateCheck(VERSION)
+        self.autostart = None  # set by main(): starting at login on this computer
+        self.keep_awake = KeepAwake()
+        self.pages_cache = None
 
     # ----- the agent pairing
     def pair_agent(self, text):
@@ -356,6 +411,58 @@ class App:
             self.agent = None
             self.store.data['agent'] = None
             self.store.save()
+
+    def auto_link(self):
+        """Switches on PhoneBox's Wi-Fi pairing on this computer if needed and links the helper, without copying a
+        link by hand."""
+        try:
+            link = self.local.pairing_link()
+        except AgentError as e:
+            raise ValueError(str(e))
+        return self.pair_agent(link)
+
+    @property
+    def theme(self):
+        value = self.store.data['settings'].get('theme')
+        return value if value in THEMES else 'original'
+
+    def set_theme(self, value):
+        if value not in THEMES:
+            raise ValueError('Unknown theme.')
+        with self.lock:
+            self.store.data['settings']['theme'] = value
+            self.store.save()
+
+    @property
+    def awake_wanted(self):
+        return self.store.data['settings'].get('keepAwake', True) is not False
+
+    def set_awake(self, on):
+        with self.lock:
+            self.store.data['settings']['keepAwake'] = bool(on)
+            self.store.save()
+        self.keep_awake.set(bool(on))
+
+    def pages_state(self):
+        cached = self.pages_cache
+        if cached and time.time() - cached[0] < 8:
+            return cached[1]
+        try:
+            installed, _ = self.local.pages_state(self.device_id)
+            state = {'installed': installed, 'agentHere': True}
+        except (AgentError, ValueError, KeyError, TypeError):
+            state = {'installed': False, 'agentHere': False}
+        self.pages_cache = (time.time(), state)
+        return state
+
+    def install_pages(self, megadeth_names):
+        try:
+            titles = self.local.install_pages(self.device_id, megadeth_names,
+                                              'Megadeth iPhone' if megadeth_names else 'iPhone')
+        except AgentError as e:
+            raise ValueError(str(e))
+        self.pages_cache = None
+        return titles
 
     # ----- iPhones
     def current_code(self):
@@ -470,6 +577,9 @@ class App:
             'version': VERSION, 'agent': summary, 'reachable': reachable, 'problem': problem, 'phones': phones,
             'code': code, 'codeSeconds': max(0, int(until - time.time())), 'locked': locked,
             'urls': urls, 'qr': qr.svg(urls[0]) if urls else '', 'panel': (self.panel / 'index.html').exists(),
+            'theme': self.theme, 'pages': self.pages_state(), 'update': self.updates.state(),
+            'autostart': bool(self.autostart and self.autostart.enabled()),
+            'keepAwake': {'available': self.keep_awake.available, 'on': self.keep_awake.on},
         }
 
     def agent_headers(self, phone_id):
@@ -752,6 +862,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == '/connect':
             return self.serve_file(app.pages / 'connect.html')
+        if path == '/pbw/config.js':
+            # what the iPhone's pages need to know before they draw: the default look (no secrets)
+            config = {'defaultTheme': app.theme, 'version': VERSION}
+            return self.reply(200, 'text/javascript; charset=utf-8', 'window.__PBW = %s;\n' % json.dumps(config))
         if path == '/pbw/cover':
             # album covers for the Megadeth theme: only for a connected iPhone (or this computer)
             if not self.is_local() and app.phone_for(self.headers.get('Cookie')) is None:
@@ -801,6 +915,33 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as e:
                 return self.reply_json(400, {'error': str(e)})
             return self.reply_json(200, {'ok': True, 'name': record['name']})
+        if path == '/setup/auto-link':
+            try:
+                record = app.auto_link()
+            except ValueError as e:
+                return self.reply_json(400, {'error': str(e)})
+            return self.reply_json(200, {'ok': True, 'name': record['name']})
+        if path == '/setup/pages':
+            try:
+                titles = app.install_pages(bool(body.get('megadeth')))
+            except ValueError as e:
+                return self.reply_json(400, {'error': str(e)})
+            return self.reply_json(200, {'ok': True, 'titles': titles})
+        if path == '/setup/theme':
+            try:
+                app.set_theme(str(body.get('theme', '')))
+            except ValueError as e:
+                return self.reply_json(400, {'error': str(e)})
+            return self.reply_json(200, {'ok': True})
+        if path == '/setup/autostart':
+            if not app.autostart:
+                return self.reply_json(400, {'error': 'Not available here.'})
+            # this helper is the one answering: change the login item only, do not restart through it
+            message = app.autostart.enable(now=False) if body.get('on') else app.autostart.disable(now=False)
+            return self.reply_json(200, {'ok': True, 'message': message})
+        if path == '/setup/keep-awake':
+            app.set_awake(bool(body.get('on')))
+            return self.reply_json(200, {'ok': True})
         if path == '/setup/unpair':
             app.unpair_agent()
             return self.reply_json(200, {'ok': True})
@@ -876,10 +1017,25 @@ def main():
     parser.add_argument('--pair', metavar='LINK', help='pair with the PhoneBox agent using this pairing link, then run')
     parser.add_argument('--no-browser', action='store_true', help='do not open the setup page')
     parser.add_argument('--verbose', action='store_true', help='log every request')
+    parser.add_argument('--log', metavar='FILE', help='write output to FILE (kept under 1 MB; the previous one is FILE.1)')
+    parser.add_argument('--theme', choices=THEMES, help='the iPhone\'s default look (saved; each iPhone can change it)')
+    parser.add_argument('--autostart', choices=('on', 'off'), help='start the helper when you log in (or stop that), then exit')
     args = parser.parse_args()
 
-    store = Store(args.config or default_config_path())
+    if args.log:
+        rotate_log(args.log)
+    config_path = Path(args.config or default_config_path())
+    if args.autostart:
+        log = args.log or str(default_log_path())
+        starter = Autostart(Path(__file__), log=log)
+        print(starter.enable() if args.autostart == 'on' else starter.disable())
+        return 0
+
+    store = Store(config_path)
     app = App(store, args.panel, args.port)
+    app.autostart = Autostart(Path(__file__), log=args.log or str(default_log_path()))
+    if args.theme:
+        app.set_theme(args.theme)
     if not re.fullmatch(r'[A-Za-z0-9]{1,32}', args.device):
         print('--device takes letters and digits only, up to 32.', file=sys.stderr)
         return 1
@@ -905,6 +1061,7 @@ def main():
         print('Could not listen on port %d (%s). Is the helper already running? Try --port.' % (args.port, e), file=sys.stderr)
         return 1
 
+    app.keep_awake.set(app.awake_wanted)
     setup_url = 'http://127.0.0.1:%d/setup' % args.port
     urls = app.addresses()
     print('PhoneBox Web helper %s' % VERSION)

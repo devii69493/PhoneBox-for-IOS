@@ -22,12 +22,21 @@
 
   // ---------------------------------------------------------------- theme
   // Chosen per iPhone in the menu. Applied before the panel draws, so there is no flash of the other look.
+  // The default comes from the helper (its setup page), loaded just before this as /pbw/config.js.
   var THEMES = { megadeth: 'Megadeth', original: 'Original' };
-  var theme = THEMES[store.get('theme')] ? store.get('theme') : 'megadeth';
+  var config = window.__PBW || {};
+  var theme = THEMES[store.get('theme')] ? store.get('theme') : THEMES[config.defaultTheme] ? config.defaultTheme : 'original';
+  function setAttr(selector, name, value) {
+    var node = document.querySelector(selector);
+    if (node) node.setAttribute(name, value);
+  }
   function applyTheme() {
-    doc.classList.toggle('pbw-mega', theme === 'megadeth');
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'megadeth' ? '#050505' : '#0b0d12');
+    var mega = theme === 'megadeth';
+    doc.classList.toggle('pbw-mega', mega);
+    setAttr('meta[name="theme-color"]', 'content', mega ? '#030303' : '#0b0d12');
+    // what Add to Home Screen takes: the name and the icon of the look in use
+    setAttr('meta[name="apple-mobile-web-app-title"]', 'content', mega ? 'Megadeth' : 'PhoneBox');
+    setAttr('link[rel="apple-touch-icon"]', 'href', mega ? 'icon-megadeth-180.png' : 'apple-touch-icon.png');
   }
   applyTheme();
   var NAME = theme === 'megadeth' ? 'Megadeth' : 'PhoneBox';
@@ -38,6 +47,35 @@
   // The build taught the panel's formatter to read this.
   var bits = store.get('units') !== 'bytes';
   window.__pbwBits = bits;
+
+  // ---------------------------------------------------------------- night mode
+  // Dims the panel between two times (22:00 to 07:00 unless changed), or until switched off. Touches pass through,
+  // so the panel still works; only the light goes down. A browser cannot set the screen's own brightness.
+  var night = {
+    mode: { off: 1, auto: 1, on: 1 }[store.get('night')] ? store.get('night') : 'off',
+    from: /^\d\d:\d\d$/.test(store.get('nightFrom') || '') ? store.get('nightFrom') : '22:00',
+    to: /^\d\d:\d\d$/.test(store.get('nightTo') || '') ? store.get('nightTo') : '07:00',
+    veil: null
+  };
+  function minutes(hhmm) { var p = hhmm.split(':'); return (+p[0]) * 60 + (+p[1]); }
+  function nightNow() {
+    if (night.mode !== 'auto') return night.mode === 'on';
+    var d = new Date();
+    var now = d.getHours() * 60 + d.getMinutes();
+    var a = minutes(night.from), b = minutes(night.to);
+    return a === b ? false : a < b ? now >= a && now < b : now >= a || now < b; // a window may run past midnight
+  }
+  function applyNight() {
+    if (!document.body) return;
+    if (!night.veil) {
+      night.veil = document.createElement('div');
+      night.veil.className = 'pbw-night';
+      night.veil.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(night.veil);
+    }
+    night.veil.classList.toggle('on', nightNow());
+  }
+  setInterval(applyNight, 30000);
 
   // ---------------------------------------------------------------- album of the day
   // Megadeth's studio albums, one a day in turn. Titles and years only, plus a note where it is well known.
@@ -188,7 +226,7 @@
     var card = sheet.firstChild;
     card.textContent = '';
     var head = el('div', 'pbw-head');
-    var icon = el('img'); icon.src = 'apple-touch-icon.png'; icon.alt = '';
+    var icon = el('img'); icon.src = theme === 'megadeth' ? 'icon-megadeth-180.png' : 'apple-touch-icon.png'; icon.alt = '';
     var title = el('b', '', NAME);
     title.appendChild(el('small', '', standalone ? 'Home Screen app' : 'Open in ' + (otherBrowser || 'Safari')));
     var close = el('button', 'pbw-close', '×'); close.type = 'button'; close.setAttribute('aria-label', 'Close');
@@ -225,7 +263,7 @@
     albumRow.appendChild(words);
     card.appendChild(albumRow);
 
-    card.appendChild(row('Theme', theme === 'megadeth' ? 'Black steel and blood red.' : 'PhoneBox\u2019s own colours.',
+    card.appendChild(row('Theme', theme === 'megadeth' ? 'Unofficial fan theme: black steel and blood red.' : 'PhoneBox\u2019s own colours.',
       THEMES[theme], theme === 'megadeth' ? 'on' : '', function () {
         theme = theme === 'megadeth' ? 'original' : 'megadeth';
         store.set('theme', theme);
@@ -237,6 +275,34 @@
         store.set('units', bits ? 'bytes' : 'bits');
         window.location.reload(); // the widgets format their numbers when they draw
       }));
+    var nightText = { off: 'Off', auto: night.from + '\u2013' + night.to, on: 'On now' }[night.mode];
+    card.appendChild(row('Night mode', night.mode === 'auto' ? 'Dims the panel every night, back to normal in the morning.'
+      : night.mode === 'on' ? 'Dimmed until you switch it off.' : 'Tap to dim the panel at night.',
+      nightText, night.mode !== 'off' ? 'on' : '', function () {
+        night.mode = { off: 'auto', auto: 'on', on: 'off' }[night.mode];
+        store.set('night', night.mode);
+        applyNight();
+        render();
+      }));
+    if (night.mode === 'auto') {
+      var times = el('div', 'pbw-times');
+      [['from', 'Dim from'], ['to', 'until']].forEach(function (pair) {
+        var label = el('label', '', pair[1] + ' ');
+        var input = el('input');
+        input.type = 'time';
+        input.value = night[pair[0]];
+        input.addEventListener('change', function () {
+          if (!/^\d\d:\d\d$/.test(input.value)) return;
+          night[pair[0]] = input.value;
+          store.set(pair[0] === 'from' ? 'nightFrom' : 'nightTo', input.value);
+          applyNight();
+          render();
+        });
+        label.appendChild(input);
+        times.appendChild(label);
+      });
+      card.appendChild(times);
+    }
     card.appendChild(row('Keep the screen awake',
       awake.wanted ? (awake.running ? 'On. Music playing on this iPhone is paused while the panel is open.' : 'Tap the panel once to start it.')
         : 'Otherwise set Auto-Lock to Never in Settings › Display & Brightness.',
@@ -340,7 +406,7 @@
     ['top', 'bottom'].forEach(function (where) {
       var wire = el('div', 'pbw-wire ' + where);
       wire.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(wire);
+      document.body.insertBefore(wire, document.body.firstChild); // first, so the pages are drawn over it
     });
     var mark = el('div', 'pbw-watermark', albumOfTheDay().title);
     mark.setAttribute('aria-hidden', 'true');
@@ -368,7 +434,7 @@
     }).observe(document.body, { childList: true, subtree: true });
   }
 
-  function start() { decorate(); addMenuButton(); splash(); watchTools(); }
+  function start() { decorate(); addMenuButton(); applyNight(); splash(); watchTools(); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 
   // the first time, and whenever the panel is still running in a Safari tab, say how to get it full screen

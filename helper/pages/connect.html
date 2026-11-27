@@ -6,15 +6,28 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Megadeth">
+<meta name="apple-mobile-web-app-title" content="PhoneBox">
 <meta name="theme-color" content="#030303">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" href="/favicon.ico">
 <link rel="manifest" href="/manifest.webmanifest">
-<title>Megadeth</title>
+<title>PhoneBox</title>
 <link rel="stylesheet" href="/theme-megadeth.css">
-<script>try { if (localStorage.getItem('pbw.theme') !== 'original') document.documentElement.classList.add('pbw-mega'); } catch (_) { document.documentElement.classList.add('pbw-mega'); }</script>
+<script src="/pbw/config.js"></script>
+<script>
+  // the look: this iPhone's own choice (its menu), else the helper's default; the Home Screen name and icon follow it
+  (function () {
+    var chosen = null;
+    try { chosen = localStorage.getItem('pbw.theme'); } catch (_) {}
+    var theme = chosen === 'megadeth' || chosen === 'original' ? chosen : (window.__PBW && window.__PBW.defaultTheme) || 'original';
+    if (theme !== 'megadeth') return;
+    document.documentElement.classList.add('pbw-mega');
+    document.title = 'Megadeth';
+    document.querySelector('meta[name="apple-mobile-web-app-title"]').setAttribute('content', 'Megadeth');
+    document.querySelector('link[rel="apple-touch-icon"]').setAttribute('href', '/icon-megadeth-180.png');
+  })();
+</script>
 <style>
   :root { --bg: #0b0d12; --card: #151920; --line: #262c37; --text: #e8ebf1; --dim: #8b94a5; --accent: #2dd4bf; --bad: #fda4af; }
   * { box-sizing: border-box; }
@@ -111,6 +124,7 @@
   var $ = function (id) { return document.getElementById(id); };
   if (document.documentElement.classList.contains('pbw-mega')) {
     $('brand').textContent = 'Megadeth';
+    document.querySelector('header img').src = '/icon-megadeth-180.png';
     [].forEach.call(document.querySelectorAll('.brand-name'), function (n) { n.textContent = 'Megadeth'; });
   }
   var standalone = window.navigator.standalone === true

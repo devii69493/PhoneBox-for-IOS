@@ -278,6 +278,14 @@ class HelperTests(unittest.TestCase):
             impostor.close()
         self.agent = FakeAgent(*self.cert)
 
+    def test_default_theme(self):
+        self.assertIn(b'"defaultTheme": "original"', self.call('GET', '/pbw/config.js')[1])
+        self.assertEqual(self.local('POST', '/setup/theme', {'theme': 'megadeth'})[0].status, 200)
+        self.assertIn(b'"defaultTheme": "megadeth"', self.call('GET', '/pbw/config.js')[1])
+        self.assertEqual(self.local('POST', '/setup/theme', {'theme': 'pink'})[0].status, 400)
+        self.assertEqual(self.call('POST', '/setup/theme', {'theme': 'original'}, {'X-PhoneBox-Setup': '1'})[0].status, 403)  # not from the iPhone
+        self.assertEqual(json.loads(self.config.read_text())['settings']['theme'], 'megadeth')
+
     def test_cover_needs_a_connected_phone(self):
         self.assertEqual(self.call('GET', '/pbw/cover?n=3')[0].status, 401)
         cookie = self.connect()

@@ -1,0 +1,51 @@
+# GitHub Actions CI for this project. To switch it on, move this file to .github/workflows/ci.yml and push
+# (pushing workflow files needs a GitHub login with the `workflow` permission: gh auth refresh -s workflow).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  helper:
+    name: Helper tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ['3.9', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run the tests
+        run: python -m unittest discover -s tests -v
+
+  panel:
+    name: Panel build and installers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch the PhoneBox sources
+        run: sh tools/fetch-upstream.sh
+      - name: Build the panel
+        run: |
+          cd tools
+          npm ci
+          node build.mjs --out ../panel-ci
+      - name: Check the built scripts
+        run: |
+          for f in panel-ci/*.js panel-ci/widgets/*.js; do node --check "$f"; done
+          test -f panel-ci/index.html && grep -q 'ios-shell.js' panel-ci/index.html
+      - name: Check the installers
+        run: |
+          sh -n install.sh
+          pwsh -NoProfile -Command '$e = $null; [System.Management.Automation.Language.Parser]::ParseFile("install.ps1", [ref]$null, [ref]$e) | Out-Null; if ($e) { $e; exit 1 }'

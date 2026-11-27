@@ -61,12 +61,12 @@ html.pbw-mega body::before {
 /* ---------- barbed wire along the top and bottom, and the album of the day behind the pages (ios-shell.js) ---------- */
 .pbw-wire { display: none; }
 html.pbw-mega .pbw-wire {
-  display: block; position: fixed; left: 0; right: 0; height: 18px; z-index: 5; pointer-events: none;
+  display: block; position: fixed; left: 0; right: 0; height: 18px; z-index: 0; pointer-events: none;
   background: var(--pbw-wire) repeat-x; background-size: 46px 18px;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.9));
 }
 html.pbw-mega .pbw-wire.top { top: max(-6px, calc(env(safe-area-inset-top) - 6px)); opacity: 0.95; }
-html.pbw-mega .pbw-wire.bottom { bottom: 20px; opacity: 0.55; }
+html.pbw-mega .pbw-wire.bottom { bottom: 2px; opacity: 0.5; }
 .pbw-watermark { display: none; }
 html.pbw-mega .pbw-watermark {
   display: flex; align-items: center; justify-content: center; position: fixed; top: 0; right: 0; bottom: 0; left: 0;

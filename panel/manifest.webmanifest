@@ -1,6 +1,6 @@
 {
-  "name": "Megadeth",
-  "short_name": "Megadeth",
+  "name": "PhoneBox",
+  "short_name": "PhoneBox",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

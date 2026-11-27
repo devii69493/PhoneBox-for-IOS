@@ -99,3 +99,17 @@ html.pbw-mega #pbwSheet .pbw-cover { box-shadow: 0 0 0 1px rgba(224, 16, 32, .7)
   box-shadow: 0 0 0 1px rgba(224, 16, 32, .75), 0 12px 30px rgba(0, 0, 0, .8), 0 0 30px rgba(224, 16, 32, .45);
 }
 @media (orientation: landscape) and (max-height: 420px) { .pbw-splash-cover { display: none; } }
+
+/* ---------- night mode ---------- */
+.pbw-night {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2147481000; pointer-events: none;
+  background: #000; opacity: 0; transition: opacity 2s ease;
+}
+.pbw-night.on { opacity: .72; }
+html.pbw-mega .pbw-night { background: radial-gradient(120% 80% at 50% 110%, #2a0004, #000 60%); }
+#pbwSheet .pbw-times { display: flex; gap: 10px; margin: -2px 0 8px; padding: 0 4px; color: #aab2c0; font-size: 13px; }
+#pbwSheet .pbw-times label { flex: 1; display: flex; align-items: center; gap: 6px; }
+#pbwSheet .pbw-times input {
+  flex: 1; min-width: 0; height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid #343c4a; background: #0f1218;
+  color: #e8ebf1; font: 15px -apple-system, "Helvetica Neue", sans-serif; -webkit-appearance: none; appearance: none;
+}
