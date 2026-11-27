@@ -226,7 +226,7 @@ class HelperTests(unittest.TestCase):
         seen = self.agent.seen('/api/echo')[0][2]
         self.assertEqual(seen['Authorization'], 'Bearer ' + self.agent.token)
         self.assertEqual(seen['X-PhoneBox-Platform'], 'ios')
-        self.assertRegex(seen['X-PhoneBox-Device'], r'^[0-9a-f]{12}$')
+        self.assertEqual(seen['X-PhoneBox-Device'], 'iphone')  # one device to PhoneBox, for its own pages
         self.assertTrue(seen['X-PhoneBox-Model'].startswith('iPhone'))
         self.assertNotIn('Cookie', seen)
         self.assertNotIn('Origin', seen)

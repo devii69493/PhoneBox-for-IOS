@@ -42,6 +42,7 @@ import qr  # noqa: E402
 
 VERSION = '0.1.0'
 DEFAULT_PORT = 8780
+DEFAULT_DEVICE = 'iphone'
 COOKIE = 'pbw'
 CODE_LIFETIME = 300          # seconds a connect code stays valid
 CODE_ATTEMPTS = 5            # wrong codes before the code is replaced and entry pauses
@@ -334,6 +335,7 @@ class App:
         self.static_cache = {}
         self.reach_cache = None
         self.address = None  # --address: the name or IP the iPhone should use, when it cannot be worked out
+        self.device_id = DEFAULT_DEVICE  # --device: the device name PhoneBox sees (Settings › Phones)
 
     # ----- the agent pairing
     def pair_agent(self, text):
@@ -470,8 +472,10 @@ class App:
         }
 
     def agent_headers(self, phone_id):
+        # Every iPhone on this helper is the same device to PhoneBox ("iphone" unless --device says otherwise), so
+        # Settings › Phones can give it pages of its own: the ones laid out for a small upright screen.
         return {'X-PhoneBox-App': VERSION, 'X-PhoneBox-Platform': 'ios', 'X-PhoneBox-Model': 'iPhone (Safari)',
-                'X-PhoneBox-Device': re.sub(r'[^A-Za-z0-9]', '', phone_id)[:32] or 'web'}
+                'X-PhoneBox-Device': self.device_id}
 
 
 def agent_path(method, target, has_panel_header):
@@ -495,7 +499,7 @@ def agent_path(method, target, has_panel_header):
 # --------------------------------------------------------------------------------------------------- the web server
 TEXT_TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
               '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8',
-              '.svg': 'image/svg+xml'}
+              '.svg': 'image/svg+xml', '.woff2': 'font/woff2'}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -758,6 +762,8 @@ def main():
     parser.add_argument('--port', type=int, default=DEFAULT_PORT, help='port to listen on (default %d)' % DEFAULT_PORT)
     parser.add_argument('--bind', default='0.0.0.0', help='address to listen on (default: every interface)')
     parser.add_argument('--address', default=None, help='the address the iPhone should open, if the helper shows the wrong one')
+    parser.add_argument('--device', default=DEFAULT_DEVICE,
+                        help='the device name PhoneBox sees, for pages of its own (default "%s")' % DEFAULT_DEVICE)
     parser.add_argument('--config', default=None, help='settings file (default: in your user profile)')
     parser.add_argument('--panel', default=str(HERE.parent / 'panel'), help='the built panel directory')
     parser.add_argument('--pair', metavar='LINK', help='pair with the PhoneBox agent using this pairing link, then run')
@@ -767,6 +773,10 @@ def main():
 
     store = Store(args.config or default_config_path())
     app = App(store, args.panel, args.port)
+    if not re.fullmatch(r'[A-Za-z0-9]{1,32}', args.device):
+        print('--device takes letters and digits only, up to 32.', file=sys.stderr)
+        return 1
+    app.device_id = args.device
     if args.address:
         if not re.fullmatch(r'[A-Za-z0-9.-]{1,253}', args.address):
             print('--address takes a host name or an IP address, without http:// or a port.', file=sys.stderr)

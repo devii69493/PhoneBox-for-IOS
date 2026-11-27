@@ -50,6 +50,16 @@ while you use the panel.
 
 ### On the iPhone
 
+- **Megadeth theme** (the default): black steel, chrome and blood red, a chrome clock, and a start-up screen with a
+  Megadeth *album of the day*. Switch to PhoneBox's original look under **Theme** in the menu. No band artwork,
+  logo or lettering is included: the headline face is Metal Mania (SIL Open Font License, bundled).
+- **The menu:** the **⋯** button in the bottom-right corner (or a three-finger tap): album of the day, theme, keep
+  the screen awake, reload, disconnect.
+- **Pages made for the iPhone:** Home, System, Music, AI, Focus and Controls, laid out for the small upright screen
+  so nothing is cramped or half empty. The helper calls every iPhone `iphone`, and PhoneBox's **Settings › Phones**
+  gives that device these six `iph-*` pages; edit them under **Pages** like any other.
+- **Connection banner:** if the Mac drops off the network, a banner says so and disappears once it is back.
+
 - **Three-finger tap** opens a small menu: keep the screen awake, reload, disconnect.
 - **Keeping the screen on:** the reliable way is **Settings › Display & Brightness › Auto-Lock › Never** with the
   phone on a charger. The menu's *Keep the screen awake* does it from the page instead, by playing a silent
@@ -111,7 +121,7 @@ tests/                   helper tests with a stand-in agent
 panel/                   the built panel (generated)
 ```
 
-Helper options: `python3 helper/phonebox_web.py --help` (`--port`, `--address`, `--pair LINK`, `--no-browser`).
+Helper options: `python3 helper/phonebox_web.py --help` (`--port`, `--address`, `--device`, `--pair LINK`, `--no-browser`).
 
 ## Security
 

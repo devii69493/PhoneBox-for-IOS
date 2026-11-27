@@ -78,7 +78,13 @@ const BRIDGE = [
   "trackpad",
   "canWake",
   "wakePc",
-  "openBridge"
+  "openBridge",
+  "phoneMedia",
+  "phoneMediaArt",
+  "phoneMediaControl",
+  "phoneAudio",
+  "phoneVolume",
+  "phoneMute"
 ];
 export const bridge = typeof Android === "undefined" ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === "function").map((m) => [m, (...args) => Android[m](window.__phoneboxKey || "", ...args)]));
 export const PREVIEW = new URLSearchParams(location.search).has("preview") && window.parent !== window;
@@ -1090,9 +1096,116 @@ export function mediaFrom(prev, m) {
   if (Math.abs(off) < 1500) return { ...next, posMs: shown + off * 0.3, at: now };
   return next;
 }
-export const setMediaState = (m) => {
-  if (D.state) D.state.media = m || null;
-  media = mediaFrom(media, m);
+let agentMedia = null;
+let agentAt = 0;
+let phoneMedia = null;
+let phoneAt = 0;
+let phoneJson = "null";
+let phoneMediaRead = false;
+const phoneNow = (both) => ({ ...phoneMedia, posMs: mediaPosMs({ ...phoneMedia, at: phoneAt }), ageMs: 0, both });
+const agentNow = (both) => agentMedia ? { ...agentMedia, posMs: mediaPosMs({ ...agentMedia, at: agentAt }), ageMs: 0, both } : null;
+let mediaChoice = null;
+let lastShown = "mac";
+export let swapOn = false;
+export let swapPhone = false;
+export const setMediaChoice = (choice) => {
+  mediaChoice = choice === "phone" ? "phone" : "mac";
+  setMediaState(agentMedia, false);
+};
+export function effectiveMedia(fromAgentState, fresh = true) {
+  if (fresh) {
+    agentMedia = fromAgentState || null;
+    if (agentMedia) agentAt = mediaSampleAt(agentMedia);
+  }
+  if (!phoneMediaRead) {
+    phoneMediaRead = true;
+    try {
+      const j = bridge?.phoneMedia?.();
+      if (j && j !== "null") {
+        phoneMedia = JSON.parse(j);
+        phoneAt = performance.now();
+        phoneJson = j;
+      }
+    } catch (_) {
+    }
+  }
+  if (!phoneMedia) mediaChoice = null;
+  const both = !!(phoneMedia && agentMedia);
+  const computers = () => fresh ? both ? { ...agentMedia, both: true } : agentMedia : agentNow(both);
+  let out;
+  if (phoneMedia && mediaChoice) out = mediaChoice === "phone" ? phoneNow(true) : computers();
+  else if (agentMedia?.playing) out = computers();
+  else if (phoneMedia?.playing) out = phoneNow(both);
+  else if (both) out = lastShown === "phone" ? phoneNow(true) : computers();
+  else out = phoneMedia ? phoneNow(false) : computers();
+  if (out) lastShown = out.phone ? "phone" : "mac";
+  swapOn = !!phoneMedia;
+  swapPhone = !!out?.phone;
+  return out;
+}
+export const phoneMediaControl = (action, ms) => {
+  try {
+    return !!bridge?.phoneMediaControl?.(action, ms || 0);
+  } catch (_) {
+    return false;
+  }
+};
+let audioAt = -1e9, audioNow = null;
+export const phoneAudio = () => {
+  const now = performance.now();
+  if (now - audioAt < 3e3 && now >= audioAt) return audioNow;
+  try {
+    const j = bridge?.phoneAudio?.();
+    audioNow = j && j !== "null" ? JSON.parse(j) : null;
+  } catch (_) {
+    audioNow = null;
+  }
+  audioAt = now;
+  return audioNow;
+};
+export const phoneVolume = (percent) => {
+  audioAt = -1e9;
+  try {
+    return !!bridge?.phoneVolume?.(percent);
+  } catch (_) {
+    return false;
+  }
+};
+export const phoneMute = () => {
+  audioAt = -1e9;
+  try {
+    return !!bridge?.phoneMute?.();
+  } catch (_) {
+    return false;
+  }
+};
+export const phoneMediaArt = (id) => {
+  try {
+    return bridge?.phoneMediaArt?.(id) || "";
+  } catch (_) {
+    return "";
+  }
+};
+window.onPhoneMedia = (json) => {
+  const next = json && json !== "null" ? json : "null";
+  if (phoneMediaRead && next === phoneJson) return;
+  phoneJson = next;
+  try {
+    phoneMedia = next === "null" ? null : JSON.parse(next);
+  } catch (_) {
+    phoneMedia = null;
+  }
+  phoneAt = performance.now();
+  phoneMediaRead = true;
+  const wasPhone = !!media?.phone, wasSwap = swapOn;
+  const shown = effectiveMedia(agentMedia, false);
+  if (!shown?.phone && !wasPhone && swapOn === wasSwap) return;
+  media = mediaFrom(media, shown);
+  emit("state");
+};
+export const setMediaState = (m, fresh = true) => {
+  if (fresh && D.state) D.state.media = m || null;
+  media = mediaFrom(media, effectiveMedia(m, fresh));
   emit("state");
 };
 let mediaAsked = 0;
@@ -1145,6 +1258,7 @@ export function averageColor(img) {
 }
 export const setAmbient = (rgb) => document.documentElement.style.setProperty("--ambient", artTint && rgb || DEFAULT_AMBIENT);
 export const mediaHtml = () => `
+  <button class="m-swap" hidden aria-label="${t("w.mediaSwitch")}" title="${t("w.mediaSwitch")}" data-i18n-aria="w.mediaSwitch" data-i18n-title="w.mediaSwitch"><svg class="sw-pc" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zm5 13h8v2H8z"/></svg><svg class="sw-ph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm4 17a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></svg></button>
   <div class="m-top">
     <div class="art-wrap"><img class="art" alt=""><div class="art-ph">♪</div></div>
     <div class="m-text"><div class="m-app"><span class="m-source-icon" aria-hidden="true"></span><span class="m-app-name">Media</span></div><div class="m-title">${t("w.nothingPlaying")}</div><div class="m-artist">${t("w.startOnPc")}</div></div>
@@ -1618,8 +1732,10 @@ export function handleEvent(e) {
   if (PREVIEW && (e.kind === "goto" || e.kind === "back" || e.kind === "reload")) return;
   if (e.kind === "approval" || e.kind === "approval-done") loadApprovals();
   else if (e.kind === "notify" && e.data) handleNotify(e.data);
-  else if (e.kind === "goto" && e.data) requestPage(e.data);
-  else if (e.kind === "back" && e.data) requestBack(e.data.rule);
+  else if (e.kind === "goto" && e.data) {
+    if (e.data.step === "next" || e.data.step === "prev") stepPage(e.data.step);
+    else requestPage(e.data);
+  } else if (e.kind === "back" && e.data) requestBack(e.data.rule);
   else if (e.kind === "refresh") {
     loadConfig();
     loadQuotas();
@@ -1662,6 +1778,7 @@ export const WIDGET_ICONS = {
   worldclock: "🌍",
   calendar: "📅",
   pomodoro: "🍅",
+  focushistory: "📈",
   countdown: "⏳",
   note: "📝",
   command: "💻",
@@ -2094,6 +2211,11 @@ export function gotoPageRef(ref) {
   lastTouch = Date.now();
   goPage(n, Math.abs(n - curPage) > 1);
   return n;
+}
+export function stepPage(dir) {
+  if (PREVIEW || pages.length < 2) return;
+  lastTouch = Date.now();
+  goPage(curPage + (dir === "prev" ? -1 : 1), true);
 }
 let procsSort = "cpu";
 let procsSorter = null;
@@ -2647,6 +2769,7 @@ let swipeStartY = 0;
 let swipeStartPage = 0;
 let swipeStartTime = 0;
 let swipeTracking = false;
+let swipeLastX = 0, swipeLastY = 0;
 function swipeTurnsPage(el) {
   for (let n = el; n && n !== pager; n = n.parentElement) {
     const ta = getComputedStyle(n).touchAction;
@@ -2662,16 +2785,20 @@ pager.addEventListener("touchstart", (e) => {
   swipeStartY = e.touches[0].clientY;
   swipeStartPage = curPage;
   swipeStartTime = Date.now();
+  swipeLastX = swipeStartX;
+  swipeLastY = swipeStartY;
   swipeTracking = true;
 }, { passive: true });
-pager.addEventListener("touchend", (e) => {
-  if (!swipeTracking || !e.changedTouches || e.changedTouches.length !== 1 || pages.length < 2) {
-    swipeTracking = false;
-    return;
-  }
+pager.addEventListener("touchmove", (e) => {
+  if (!swipeTracking || e.touches.length !== 1) return;
+  swipeLastX = e.touches[0].clientX;
+  swipeLastY = e.touches[0].clientY;
+}, { passive: true });
+function finishSwipe(x, y) {
   swipeTracking = false;
-  const dx = e.changedTouches[0].clientX - swipeStartX;
-  const dy = e.changedTouches[0].clientY - swipeStartY;
+  if (pages.length < 2) return;
+  const dx = x - swipeStartX;
+  const dy = y - swipeStartY;
   const dt = Date.now() - swipeStartTime;
   if (dt < 700 && Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
     if (dx < 0 && swipeStartPage === pages.length - 1 && curPage === pages.length - 1) {
@@ -2682,9 +2809,23 @@ pager.addEventListener("touchend", (e) => {
       goPage(pages.length - 1, true);
     }
   }
+}
+pager.addEventListener("touchend", (e) => {
+  if (!swipeTracking || !e.changedTouches || e.changedTouches.length !== 1) {
+    swipeTracking = false;
+    return;
+  }
+  finishSwipe(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
 }, { passive: true });
-pager.addEventListener("touchcancel", () => {
-  swipeTracking = false;
+pager.addEventListener("touchcancel", (e) => {
+  if (!swipeTracking) return;
+  if (swipeStartX < 24 || swipeStartX > window.innerWidth - 24) {
+    swipeTracking = false;
+    return;
+  }
+  const t2 = e.changedTouches?.length === 1 ? e.changedTouches[0] : null;
+  if (t2 && Number.isFinite(t2.clientX) && Number.isFinite(t2.clientY)) finishSwipe(t2.clientX, t2.clientY);
+  else finishSwipe(swipeLastX, swipeLastY);
 }, { passive: true });
 window.onAndroidKey = (k) => {
   lastTouch = lastUserTouch = Date.now();
@@ -3120,8 +3261,9 @@ export function applyState(s, replayGen = null) {
   const fresh = s.ts == null || s.ts >= stateTs || stateTs - s.ts > 1e4;
   if (fresh || replayGen === evGen) for (const e of s.events || []) evOffer(e);
   if (!fresh) return replayGen === evGen;
+  const shownMedia = effectiveMedia(s.media);
   D.state = s;
-  media = mediaFrom(media, s.media);
+  media = mediaFrom(media, shownMedia);
   setOnline(true);
   if (s.cfgVersion !== void 0 && cfgVersion !== null && s.cfgVersion !== cfgVersion) loadConfig();
   if (s.pushVersion !== void 0 && s.pushVersion !== pushVersion) loadPush();
@@ -3286,6 +3428,7 @@ document.addEventListener("visibilitychange", () => {
     $("nClock").textContent = fmtNightClock(/* @__PURE__ */ new Date());
   }
 });
+window.onPhoneMedia(bridge?.phoneMedia?.() ?? "null");
 poll();
 if (PREVIEW) {
   let weatherKey2 = "";

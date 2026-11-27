@@ -48,7 +48,7 @@ W.lyrics = {
     const perPlayer = parsePlayerOffsets(o.playerOffsets);
     const plainToo = o.plain !== false;
     let track = "", result = null, lines = [], rows = [], shown = -2, loading = false, retryAt = 0, timedShown = null, requestGen = 0;
-    const trackKey = (m) => m?.title ? [m.app, m.title, m.artist, m.album, m.durMs].join("\n") : "";
+    const trackKey = (m) => m?.title && !m.phone ? [m.app, m.title, m.artist, m.album, m.durMs].join("\n") : "";
     const hasPosition = () => Number(media?.durMs) > 0;
     const say = (text) => {
       note.textContent = text;
@@ -160,7 +160,7 @@ W.lyrics = {
     paint();
     return {
       update(kind) {
-        const key = trackKey(D.state?.media);
+        const key = trackKey(media);
         if (key !== track) {
           track = key;
           if (key) fetchFor(key);

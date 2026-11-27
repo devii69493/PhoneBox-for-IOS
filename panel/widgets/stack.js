@@ -1,6 +1,6 @@
 import { h, haptic, t, tp } from "../main.js";
 import { W } from "../registry.js";
-function parseWidgets(raw) {
+export function parseWidgets(raw) {
   let list = [];
   if (Array.isArray(raw)) {
     list = raw;

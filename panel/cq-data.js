@@ -102,106 +102,111 @@ window.__PB_CQ = {
   },
   {
    "id": "q13",
-   "feature": "max-width",
-   "value": 84
-  },
-  {
-   "id": "q14",
    "feature": "max-height",
-   "value": 70
-  },
-  {
-   "id": "q15",
-   "feature": "max-height",
-   "value": 140
-  },
-  {
-   "id": "q16",
-   "feature": "min-aspect-ratio",
-   "value": 1.5
-  },
-  {
-   "id": "q17",
-   "feature": "max-width",
-   "value": 760
-  },
-  {
-   "id": "q18",
-   "feature": "max-width",
-   "value": 520
-  },
-  {
-   "id": "q19",
-   "feature": "max-width",
-   "value": 1000
-  },
-  {
-   "id": "q20",
-   "feature": "max-width",
-   "value": 640
-  },
-  {
-   "id": "q21",
-   "feature": "max-width",
-   "value": 560
-  },
-  {
-   "id": "q22",
-   "feature": "max-width",
-   "value": 460
-  },
-  {
-   "id": "q23",
-   "feature": "max-width",
-   "value": 900
-  },
-  {
-   "id": "q24",
-   "feature": "max-width",
-   "value": 300
-  },
-  {
-   "id": "q25",
-   "feature": "max-height",
-   "value": 89
-  },
-  {
-   "id": "q26",
-   "feature": "min-height",
    "value": 90
   },
   {
-   "id": "q27",
-   "feature": "min-height",
-   "value": 200
-  },
-  {
-   "id": "q28",
-   "feature": "min-width",
-   "value": 520
-  },
-  {
-   "id": "q29",
-   "feature": "max-height",
-   "value": 130
-  },
-  {
-   "id": "q30",
-   "feature": "max-height",
-   "value": 100
-  },
-  {
-   "id": "q31",
+   "id": "q14",
    "feature": "max-width",
    "value": 260
   },
   {
+   "id": "q15",
+   "feature": "max-width",
+   "value": 84
+  },
+  {
+   "id": "q16",
+   "feature": "max-height",
+   "value": 70
+  },
+  {
+   "id": "q17",
+   "feature": "max-height",
+   "value": 140
+  },
+  {
+   "id": "q18",
+   "feature": "min-aspect-ratio",
+   "value": 1.5
+  },
+  {
+   "id": "q19",
+   "feature": "max-width",
+   "value": 760
+  },
+  {
+   "id": "q20",
+   "feature": "max-width",
+   "value": 520
+  },
+  {
+   "id": "q21",
+   "feature": "max-width",
+   "value": 1000
+  },
+  {
+   "id": "q22",
+   "feature": "max-width",
+   "value": 640
+  },
+  {
+   "id": "q23",
+   "feature": "max-width",
+   "value": 560
+  },
+  {
+   "id": "q24",
+   "feature": "max-width",
+   "value": 460
+  },
+  {
+   "id": "q25",
+   "feature": "max-width",
+   "value": 900
+  },
+  {
+   "id": "q26",
+   "feature": "max-width",
+   "value": 300
+  },
+  {
+   "id": "q27",
+   "feature": "max-height",
+   "value": 89
+  },
+  {
+   "id": "q28",
+   "feature": "min-height",
+   "value": 90
+  },
+  {
+   "id": "q29",
+   "feature": "min-height",
+   "value": 200
+  },
+  {
+   "id": "q30",
+   "feature": "min-width",
+   "value": 520
+  },
+  {
+   "id": "q31",
+   "feature": "max-height",
+   "value": 130
+  },
+  {
    "id": "q32",
+   "feature": "max-height",
+   "value": 100
+  },
+  {
+   "id": "q33",
    "feature": "max-height",
    "value": 190
   },
   {
-   "id": "q33",
+   "id": "q34",
    "feature": "max-height",
    "value": 175
   }

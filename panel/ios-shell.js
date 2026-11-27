@@ -3,7 +3,10 @@
 //   * keeps --pb-vh at the height that is really visible (Safari's 100vh includes the space under its toolbars)
 //   * stops the page zooming and rubber-banding, which a panel that fills the screen does not want
 //   * sends the phone back to the connect page when the helper no longer knows it
-//   * a small menu (three-finger tap): Add to Home Screen help, keep the screen awake, reload, disconnect
+//   * a small menu (the button in the bottom corner, or a three-finger tap): theme, keep the screen awake, reload,
+//     disconnect, Add to Home Screen help
+//   * themes: Megadeth (the default; theme-megadeth.css) or the panel's original look
+//   * a start-up screen with a Megadeth album of the day, and a banner while the computer cannot be reached
 (function () {
   'use strict';
 
@@ -16,6 +19,44 @@
     get: function (k) { try { return window.localStorage.getItem('pbw.' + k); } catch (_) { return null; } },
     set: function (k, v) { try { window.localStorage.setItem('pbw.' + k, v); } catch (_) {} }
   };
+
+  // ---------------------------------------------------------------- theme
+  // Chosen per iPhone in the menu. Applied before the panel draws, so there is no flash of the other look.
+  var THEMES = { megadeth: 'Megadeth', original: 'Original' };
+  var theme = THEMES[store.get('theme')] ? store.get('theme') : 'megadeth';
+  function applyTheme() {
+    doc.classList.toggle('pbw-mega', theme === 'megadeth');
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'megadeth' ? '#050505' : '#0b0d12');
+  }
+  applyTheme();
+
+  // ---------------------------------------------------------------- album of the day
+  // Megadeth's studio albums, one a day in turn. Titles and years only, plus a note where it is well known.
+  var ALBUMS = [
+    ['Killing Is My Business... and Business Is Good!', 1985, 'The debut.'],
+    ['Peace Sells... but Who\u2019s Buying?', 1986, ''],
+    ['So Far, So Good... So What!', 1988, ''],
+    ['Rust in Peace', 1990, 'Often ranked among the greatest thrash metal albums.'],
+    ['Countdown to Extinction', 1992, 'Reached No. 2 on the Billboard 200.'],
+    ['Youthanasia', 1994, ''],
+    ['Cryptic Writings', 1997, ''],
+    ['Risk', 1999, ''],
+    ['The World Needs a Hero', 2001, ''],
+    ['The System Has Failed', 2004, ''],
+    ['United Abominations', 2007, ''],
+    ['Endgame', 2009, ''],
+    ['Th1rt3en', 2011, ''],
+    ['Super Collider', 2013, ''],
+    ['Dystopia', 2016, 'Its title track won the Grammy for Best Metal Performance.'],
+    ['The Sick, the Dying... and the Dead!', 2022, '']
+  ];
+  function albumOfTheDay() {
+    var now = new Date();
+    var day = Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+    var a = ALBUMS[day % ALBUMS.length];
+    return { title: a[0], year: a[1], note: a[2], number: (day % ALBUMS.length) + 1 };
+  }
 
   // ---------------------------------------------------------------- visible height
   function fit() { doc.style.setProperty('--pb-vh', window.innerHeight + 'px'); }
@@ -34,14 +75,48 @@
   var leaving = false;
   if (nativeFetch) {
     window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      var toAgent = url.indexOf('/agent/') === 0 || url.indexOf(window.location.origin + '/agent/') === 0;
       return nativeFetch(input, init).then(function (response) {
         if (response.status === 401 && response.headers.get('X-PhoneBox-Web') === 'connect' && !leaving) {
           leaving = true;
           window.location.replace('/connect');
         }
+        // 502: the helper is up but PhoneBox is not answering; 503: the helper is not linked to PhoneBox
+        if (toAgent) link(response.status !== 502 && response.status !== 503);
         return response;
+      }, function (error) {
+        var aborted = init && init.signal && init.signal.aborted;
+        if (toAgent && !aborted) link(false); // the helper itself (or the Wi-Fi) is gone
+        throw error;
       });
     };
+  }
+
+  // ---------------------------------------------------------------- connection banner
+  // Shown after a few failed requests in a row (one slow answer is not an outage), hidden by the next good one.
+  var failures = 0;
+  var banner = null;
+  function link(ok) {
+    if (ok) {
+      failures = 0;
+      if (banner && !banner.hidden) {
+        banner.textContent = 'Back online';
+        banner.className = 'pbw-banner ok';
+        setTimeout(function () { if (failures === 0 && banner) banner.hidden = true; }, 1600);
+      }
+      return;
+    }
+    failures++;
+    if (failures < 3) return;
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.setAttribute('role', 'status');
+      document.body.appendChild(banner);
+    }
+    banner.className = 'pbw-banner';
+    banner.textContent = 'Can\u2019t reach the computer \u2014 retrying\u2026';
+    banner.hidden = false;
   }
 
   // ---------------------------------------------------------------- keep the screen awake
@@ -126,6 +201,20 @@
       tip.appendChild(document.createTextNode('. Open PhoneBox from the new icon and connect once more there: iOS keeps a Home Screen app separate from Safari.'));
       card.appendChild(tip);
     }
+    var album = albumOfTheDay();
+    var albumRow = el('div', 'pbw-album');
+    albumRow.appendChild(el('small', '', 'Album of the day \u00b7 No. ' + album.number + ' of ' + ALBUMS.length));
+    albumRow.appendChild(el('b', 'pbw-metal', album.title));
+    albumRow.appendChild(el('span', '', album.year + (album.note ? ' \u00b7 ' + album.note : '')));
+    card.appendChild(albumRow);
+
+    card.appendChild(row('Theme', theme === 'megadeth' ? 'Black steel and blood red.' : 'PhoneBox\u2019s own colours.',
+      THEMES[theme], theme === 'megadeth' ? 'on' : '', function () {
+        theme = theme === 'megadeth' ? 'original' : 'megadeth';
+        store.set('theme', theme);
+        // the panel reads its colours once, when it draws its widgets (charts, rings): a reload repaints them all
+        window.location.reload();
+      }));
     card.appendChild(row('Keep the screen awake',
       awake.wanted ? (awake.running ? 'On. Music playing on this iPhone is paused while the panel is open.' : 'Tap the panel once to start it.')
         : 'Otherwise set Auto-Lock to Never in Settings › Display & Brightness.',
@@ -141,7 +230,7 @@
       var go = function () { window.location.replace('/connect'); };
       if (nativeFetch) nativeFetch('/connect/forget', { method: 'POST', headers: { 'X-PhoneBox-Web': '1' } }).then(go, go); else go();
     }));
-    var foot = el('p', '', 'Three-finger tap opens this menu.');
+    var foot = el('p', '', 'The \u22ef button in the corner, or a three-finger tap, opens this menu.');
     foot.style.margin = '4px 0 0';
     card.appendChild(foot);
   }
@@ -157,15 +246,69 @@
       document.body.appendChild(sheet);
     }
     sheet.hidden = false;
+    if (menuButton) menuButton.hidden = true;
     render();
   }
-  function hide() { if (sheet) sheet.hidden = true; }
+  function hide() {
+    if (sheet) sheet.hidden = true;
+    if (menuButton) menuButton.hidden = false;
+  }
+
+  // a small, quiet button in the bottom corner, beside the page dots, so the menu can be found without a gesture
+  var menuButton = null;
+  function addMenuButton() {
+    menuButton = el('button', 'pbw-menu-btn');
+    menuButton.type = 'button';
+    menuButton.setAttribute('aria-label', 'PhoneBox menu');
+    menuButton.textContent = '\u22ef';
+    menuButton.addEventListener('click', function (e) { e.stopPropagation(); show(); });
+    ['touchstart', 'touchend', 'pointerdown', 'pointerup'].forEach(function (type) {
+      menuButton.addEventListener(type, function (e) { e.stopPropagation(); });
+    });
+    document.body.appendChild(menuButton);
+  }
+
+  // ---------------------------------------------------------------- start-up screen
+  // Megadeth theme only: the name in chrome, the album of the day, and a bar until the panel has drawn its pages.
+  function splash() {
+    if (theme !== 'megadeth' || store.get('splash') === '0') return;
+    var album = albumOfTheDay();
+    var s = el('div', 'pbw-splash');
+    s.setAttribute('aria-hidden', 'true');
+    s.appendChild(el('div', 'pbw-splash-name pbw-metal pbw-chrome-text', 'PhoneBox'));
+    s.appendChild(el('div', 'pbw-splash-rule'));
+    s.appendChild(el('small', '', 'Album of the day'));
+    s.appendChild(el('div', 'pbw-splash-album pbw-metal', album.title));
+    s.appendChild(el('span', '', String(album.year)));
+    var bar = el('div', 'pbw-splash-bar');
+    bar.appendChild(el('i'));
+    s.appendChild(bar);
+    document.body.appendChild(s);
+    var started = Date.now();
+    var gone = false;
+    function close() {
+      if (gone) return;
+      gone = true;
+      s.classList.add('out');
+      setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 500);
+    }
+    s.addEventListener('click', close);
+    (function wait() {
+      if (gone) return;
+      var ready = document.querySelector('#pager .page .w');
+      var shown = Date.now() - started;
+      if ((ready && shown > 1400) || shown > 7000) close(); else setTimeout(wait, 150);
+    })();
+  }
 
   document.addEventListener('touchstart', function (e) {
     if (e.touches.length === 3 && (!sheet || sheet.hidden)) { e.preventDefault(); show(); }
   }, { passive: false, capture: true });
 
-  window.PhoneBoxWeb = { menu: show, standalone: standalone };
+  window.PhoneBoxWeb = { menu: show, standalone: standalone, album: albumOfTheDay };
+
+  function start() { addMenuButton(); splash(); }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 
   // the first time, and whenever the panel is still running in a Safari tab, say how to get it full screen
   function greet() {

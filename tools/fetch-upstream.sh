@@ -4,7 +4,7 @@
 #   tools/fetch-upstream.sh main       a newer PhoneBox (rebuild, then run the tests)
 set -e
 cd "$(dirname "$0")/.."
-REF="${1:-99c3908ebb8e721c31c2505af19d4220fb363f10}"
+REF="${1:-632b0285e2546428d2823cf240916bf58d3b2a50}"
 if [ ! -d .upstream/.git ]; then
   git clone --filter=blob:none https://github.com/ersinkoc/phonebox .upstream
 fi

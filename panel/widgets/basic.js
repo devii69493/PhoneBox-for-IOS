@@ -1,7 +1,8 @@
-import { $, API, D, LEVEL_COLOR, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, pages, curPage, gotoPageRef } from "../main.js";
+import { $, API, D, LEVEL_COLOR, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, pages, curPage, gotoPageRef } from "../main.js";
 import { W } from "../registry.js";
 import { weekStartDay } from "./time.js";
 import { invalidateDeckState } from "./controls.js";
+import { parseWidgets } from "./stack.js";
 function bindProcessLink(box, sortTarget) {
   if (!hasProcessesPage()) return;
   box.style.cursor = "pointer";
@@ -136,6 +137,10 @@ W.media = {
         media.at = performance.now();
         box.classList.toggle("playing", media.playing);
       }
+      if (media?.phone) {
+        phoneMediaControl(action);
+        return;
+      }
       try {
         const res = await api("/media/" + action, "POST");
         if (res && typeof res === "object" && "media" in res) setMediaState(res.media);
@@ -144,10 +149,14 @@ W.media = {
       } catch (_) {
       }
     }));
+    q(".m-swap").addEventListener("click", () => {
+      haptic();
+      setMediaChoice(swapPhone ? "mac" : "phone");
+    });
     const bar = q(".bar"), tip = q(".scrub-tip");
     let scrub = null, seekTimer = 0, ariaSec = -1;
     const canScrub = () => !!(media && media.durMs > 0 && media.canSeek);
-    const trackKey = () => media ? [media.app, media.title, media.durMs].join("\n") : "";
+    const trackKey = () => media ? [media.phone ? "phone" : "computer", media.app, media.title, media.durMs].join("\n") : "";
     const paintAria = (ms) => {
       bar.setAttribute("aria-valuenow", Math.round(ms / 1e3));
       bar.setAttribute("aria-valuetext", fmtTime(ms));
@@ -175,7 +184,8 @@ W.media = {
       media.posMs = ms;
       media.at = performance.now();
       media.hold = performance.now() + 2500;
-      api("/media/seek?ms=" + ms, "POST").catch(() => {
+      if (media.phone) phoneMediaControl("seek", ms);
+      else api("/media/seek?ms=" + ms, "POST").catch(() => {
       });
     };
     const startScrub = (id, ms) => {
@@ -228,8 +238,13 @@ W.media = {
       setVolDragging(vol, true);
       paintVol(vol.value);
       clearTimeout(volTimer);
-      volTimer = setTimeout(() => api("/volume?level=" + vol.value, "POST").catch(() => {
-      }), 120);
+      const toPhone = !!media?.phone, level = vol.value;
+      volTimer = setTimeout(() => {
+        if (!!media?.phone !== toPhone) return;
+        if (toPhone) phoneVolume(Number(level));
+        else api("/volume?level=" + level, "POST").catch(() => {
+        });
+      }, 120);
     });
     vol.addEventListener("change", () => {
       clearTimeout(volumeRelease);
@@ -238,6 +253,11 @@ W.media = {
     vol.addEventListener("pointercancel", cancelVolumeDrag);
     q(".mute").addEventListener("click", async () => {
       haptic();
+      if (media?.phone) {
+        phoneMute();
+        setTimeout(() => emit("state"), 150);
+        return;
+      }
       if (!D.state?.audio || D.state.audio.canControl === false) return;
       try {
         const a = await api("/volume?op=mute", "POST");
@@ -266,7 +286,7 @@ W.media = {
           }
           return;
         }
-        const m = D.state?.media, a = D.state?.audio;
+        const m = media, a = m?.phone ? phoneAudio() : D.state?.audio;
         vol.disabled = !a || a.canControl === false;
         box.classList.toggle("volume-unavailable", !a || a.canControl === false);
         q(".mute").disabled = !a || a.canControl === false;
@@ -278,6 +298,9 @@ W.media = {
           }
         } else q(".vol-val").textContent = "n/a";
         box.classList.toggle("idle", !m);
+        box.classList.toggle("phone-song", !!m?.phone);
+        q(".m-swap").hidden = !swapOn;
+        q(".m-swap").classList.toggle("phone", swapPhone);
         if (!m) {
           endScrub(false);
           box.classList.remove("playing");
@@ -324,7 +347,8 @@ W.media = {
         }
         if (m.artId !== artId) {
           artId = m.artId;
-          if (m.artId) img.src = `${API}/art?id=${m.artId}`;
+          const phoneArt = m.artId && m.phone ? phoneMediaArt(m.artId) : "";
+          if (phoneArt || m.artId && !m.phone) img.src = phoneArt || `${API}/art?id=${m.artId}`;
           else {
             img.classList.remove("on");
             setArtColor(null);
@@ -1136,6 +1160,33 @@ export function parsePomodoro(text) {
   }
   return { steps: steps.length ? steps : null, bad: null };
 }
+const FOCUS_KEY = "focus-history";
+const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function lastWeek() {
+  const noon = /* @__PURE__ */ new Date();
+  noon.setHours(12, 0, 0, 0);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(noon);
+    d.setDate(noon.getDate() - 6 + i);
+    return d;
+  });
+}
+function focusHistoryShown() {
+  return (cfg.pages || []).some((p) => p.enabled !== false && (p.widgets || []).some((w) => w.type === "focushistory" || w.type === "stack" && parseWidgets(w.options?.widgets).some((c) => c.type === "focushistory")));
+}
+function focusWeek() {
+  const keep = new Set(lastWeek().map(dayKey)), old = store.get(FOCUS_KEY, null), hist2 = {};
+  if (!old || typeof old !== "object") return hist2;
+  for (const [k, v] of Object.entries(old)) if (keep.has(k)) hist2[k] = +v || 0;
+  if (Object.keys(hist2).length !== Object.keys(old).length) store.set(FOCUS_KEY, hist2);
+  return hist2;
+}
+function addFocusMinutes(endedAt, minutes) {
+  const hist2 = focusWeek(), k = dayKey(new Date(endedAt));
+  if (!new Set(lastWeek().map(dayKey)).has(k)) return;
+  hist2[k] = (hist2[k] || 0) + minutes;
+  store.set(FOCUS_KEY, hist2);
+}
 W.pomodoro = {
   needs: ["tick"],
   always: true,
@@ -1184,7 +1235,10 @@ W.pomodoro = {
     const total = () => plan[st.step].ms;
     const remaining = () => st.endsAt ? Math.max(0, st.endsAt - Date.now()) : st.left;
     const advance = (manual) => {
-      if (plan[st.step].kind === "focus" && !manual) st.count++;
+      if (plan[st.step].kind === "focus" && !manual) {
+        st.count++;
+        if (focusHistoryShown()) addFocusMinutes(st.endsAt || Date.now(), plan[st.step].ms / 6e4);
+      }
       st.step++;
       if (st.step >= plan.length) {
         st.step = 0;
@@ -1265,6 +1319,120 @@ W.pomodoro = {
       render();
     });
     return { update: render };
+  }
+};
+W.focushistory = {
+  needs: ["tick"],
+  create(box) {
+    const total = h("span", "fh-total"), line = h("div", "fh-line"), plot = h("div", "fh-plot"), days = h("div", "fh-days");
+    const guide = h("div", "fh-guide"), tip = h("div", "fh-tip");
+    guide.hidden = tip.hidden = true;
+    line.setAttribute("role", "img");
+    line.append(plot, guide, tip);
+    box.append(h("div", "w-title", h("span", "fh-name", t("w.focusHistTitle")), total), line, days);
+    let shown = "", week = [], mins = [], sel = -1, timer = null;
+    const weekday = (d) => new Intl.DateTimeFormat(LOCALE, { weekday: "short" }).format(d);
+    const select = (i) => {
+      sel = i;
+      guide.hidden = tip.hidden = i < 0;
+      [...days.children].forEach((s, j) => {
+        s.classList.toggle("sel", j === i);
+        s.setAttribute("aria-pressed", String(j === i));
+      });
+      if (i < 0) return;
+      const x = (i + 0.5) / 7 * 100;
+      guide.style.left = `${x}%`;
+      tip.style.left = `clamp(48px, ${x}%, calc(100% - 48px))`;
+      tip.textContent = `${weekday(week[i])} · ${t("w.focusMin", { n: mins[i] })}`;
+    };
+    let down = null, holdTimer = null;
+    const release = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => select(-1), 4e3);
+    };
+    const end = (e) => {
+      if (!down) return;
+      const p = down;
+      down = null;
+      clearTimeout(holdTimer);
+      document.removeEventListener("pointermove", move);
+      if (e.type === "pointercancel") {
+        if (p.held) select(-1);
+        return;
+      }
+      if (!p.held) {
+        if (p.i === sel) {
+          clearTimeout(timer);
+          select(-1);
+          return;
+        }
+        haptic();
+        select(p.i);
+      }
+      release();
+    };
+    const move = (e) => {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) {
+        if (down.held) select(-1);
+        down = null;
+        clearTimeout(holdTimer);
+        document.removeEventListener("pointermove", move);
+      }
+    };
+    const press = (e) => {
+      const r = line.getBoundingClientRect();
+      const i = Math.min(6, Math.max(0, Math.floor((e.clientX - r.left) / r.width * 7)));
+      down = { x: e.clientX, y: e.clientY, i, held: false };
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        if (down) {
+          down.held = true;
+          clearTimeout(timer);
+          haptic();
+          select(i);
+        }
+      }, 250);
+      document.addEventListener("pointermove", move);
+      document.addEventListener("pointerup", end, { once: true });
+      document.addEventListener("pointercancel", end, { once: true });
+    };
+    line.addEventListener("pointerdown", press);
+    days.addEventListener("pointerdown", press);
+    days.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b || e.detail !== 0) return;
+      const i = [...days.children].indexOf(b);
+      if (i === sel) {
+        clearTimeout(timer);
+        select(-1);
+      } else {
+        select(i);
+        release();
+      }
+    });
+    return {
+      update() {
+        week = lastWeek();
+        const keys = week.map(dayKey), hist2 = keys[6] === shown.slice(0, 10) ? store.get(FOCUS_KEY, {}) || {} : focusWeek();
+        mins = keys.map((k) => Math.round(+hist2[k] || 0));
+        const sig = keys[6] + "|" + mins.join(",") + "|" + LOCALE;
+        if (sig === shown) return;
+        shown = sig;
+        const max = Math.max(...mins, 1);
+        const pts = mins.map((m, i) => [r1((i + 0.5) / 7 * 100), r1(37 - m / max * 34)]);
+        plot.innerHTML = `<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map((p) => p.join(",")).join(" ")}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path d="M${pts[6][0]} ${pts[6][1]}h0" stroke="currentColor" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+        line.dataset.minutes = mins.join(",");
+        line.setAttribute("aria-label", t("w.a.focusWeek", { list: week.map((d, i) => `${weekday(d)} ${mins[i]}`).join(", ") }));
+        days.replaceChildren(...week.map((d, i) => {
+          const b = h("button", i === 6 ? "today" : null, weekday(d));
+          b.type = "button";
+          b.setAttribute("aria-label", `${weekday(d)} · ${t("w.focusMin", { n: mins[i] })}`);
+          return b;
+        }));
+        total.textContent = t("w.focusMin", { n: mins.reduce((a, b) => a + b, 0) });
+        select(sel);
+      }
+    };
   }
 };
 W.countdown = {

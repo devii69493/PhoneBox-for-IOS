@@ -273,12 +273,13 @@ function buildIndex() {
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="PhoneBox">
-<meta name="theme-color" content="#0b0d12">
+<meta name="theme-color" content="#050505">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="favicon.ico">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="ios-shell.css">
+<link rel="stylesheet" href="theme-megadeth.css">
 `;
   const scripts = `<script src="cq-data.js"></script>
 <script src="cq.js"></script>

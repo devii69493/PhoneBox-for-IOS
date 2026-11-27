@@ -801,7 +801,7 @@ W["discord-bar"] = {
             hide(true);
             return;
           }
-          awaySince ||= Date.now();
+          awaySince = awaySince || Date.now();
           if (Date.now() - awaySince < GRACE) return;
           shownIn = false;
           lastKey = "";
@@ -2532,6 +2532,8 @@ const RULE_WHEN = {
   "obs-live": "🔴",
   "calendar-event": "📆",
   "cpu-above": "🔥",
+  "cpu-temp-above": "🌡️",
+  "phone-battery-temp-above": "🌡️",
   idle: "🌙",
   time: "🕙",
   push: "📡",

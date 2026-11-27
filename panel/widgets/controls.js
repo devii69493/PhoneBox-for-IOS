@@ -89,6 +89,17 @@ async function micsCameraOff() {
   }
   toast(micsCameraText(result), "ok", "", 4);
 }
+async function micsOn() {
+  let r;
+  try {
+    r = await deckCommand("mics-on");
+  } catch (e) {
+    if (!e.result?.mics) throw e;
+    r = e.result;
+  }
+  const text = r.mics === "unmuted" ? tp("Microphones unmuted") : r.mics === "none" ? tp("No microphone muted by PhoneBox to unmute") : tp("A microphone could not be unmuted");
+  toast(text, r.ok ? "ok" : "err", "", 4);
+}
 function slider(label, send, max = 100) {
   const input = h("input", "deck-slider");
   input.type = "range";
@@ -813,9 +824,15 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === "ptt") component = hold(box, o);
       else if (mode === "listen") component = listening(box);
       else if (["remote", "seek", "modes"].includes(mode)) render = mediaView(box, o, mode);
-      else if (mode === "panic") box.append(button(tp("Mute audio + microphones"), () => deckCommand("panic")));
-      else if (mode === "mics-camera-off") box.append(button(tp("Mute microphones + stop OBS camera"), micsCameraOff));
-      else if (mode === "desktops") box.append(button(tp("← Desktop"), () => deckCommand("desktop", { value: -1 })), button(tp("Desktop →"), () => deckCommand("desktop", { value: 1 })));
+      else if (mode === "panic" || mode === "mics-camera-off") {
+        box.append(mode === "panic" ? button(tp("Mute audio + microphones"), () => deckCommand("panic")) : button(tp("Mute microphones + stop OBS camera"), micsCameraOff));
+        const unmute = button(tp("Unmute microphones"), micsOn);
+        unmute.hidden = true;
+        box.append(unmute);
+        render = (data) => {
+          unmute.hidden = !(data.micsToUnmute > 0);
+        };
+      } else if (mode === "desktops") box.append(button(tp("← Desktop"), () => deckCommand("desktop", { value: -1 })), button(tp("Desktop →"), () => deckCommand("desktop", { value: 1 })));
       else if (mode === "system") box.append(button(tp("Lock"), () => deckCommand("lock")), button(tp("Display off"), () => deckCommand("monitor-off")));
       else if (mode === "power") {
         const group = h("div", "deck-power-grid");
@@ -1175,6 +1192,7 @@ W.trackpad = {
     const acceleration = o.acceleration !== false;
     const scrollSpeed = Number(o.scrollSpeed) || 1;
     const natural = Boolean(o.naturalScroll);
+    const doubleTapDrag = Boolean(o.doubleTapDrag);
     const holdDuration = Math.max(100, Number(o.holdDuration) || 350);
     const scrollBar = o.scrollBar || "right";
     const scrollBarWidth = Math.max(16, Number(o.scrollBarWidth) || 36);
@@ -1191,7 +1209,7 @@ W.trackpad = {
       "div",
       "deck-trackpad-surface",
       h("div", "deck-trackpad-icon", icon(controlEnabled ? "mouse" : "lock")),
-      h("div", "deck-trackpad-hint", !controlEnabled ? tp("Enable mouse control in widget settings") : scrollBar !== "none" ? tp("Drag to move · Tap to click · Hold to drag · Bar or 2 fingers to scroll") : tp("Drag to move · Tap to click · Hold to drag · Two fingers to scroll"))
+      h("div", "deck-trackpad-hint", !controlEnabled ? tp("Enable mouse control in widget settings") : doubleTapDrag ? scrollBar !== "none" ? tp("Drag to move · Tap to click · Double-tap to drag · Bar or 2 fingers to scroll") : tp("Drag to move · Tap to click · Double-tap to drag · Two fingers to scroll") : scrollBar !== "none" ? tp("Drag to move · Tap to click · Hold to drag · Bar or 2 fingers to scroll") : tp("Drag to move · Tap to click · Hold to drag · Two fingers to scroll"))
     );
     let scrollBarEl = null;
     if (controlEnabled && scrollBar !== "none") {
@@ -1318,6 +1336,16 @@ W.trackpad = {
     const activePointers = /* @__PURE__ */ new Map();
     let maxActivePointers = 0, moved = false, tapFired = false;
     let isDragging = false, holdTimer = null;
+    let pendingTapTimer = null, lastTapUpTime = 0;
+    function flushPendingTap() {
+      if (!pendingTapTimer) return;
+      clearTimeout(pendingTapTimer);
+      pendingTapTimer = null;
+      if (destroyed) return;
+      flushMove();
+      send({ type: "click" });
+      feel("click");
+    }
     let scrollAxis = null, cumScrollX = 0, cumScrollY = 0;
     let gestureBase = null, gestureFired = false, gestureCheckScheduled = false, gestureQuietTimer = null;
     const touches = () => [...activePointers.values()].filter((p) => !p.isBar);
@@ -1403,6 +1431,10 @@ W.trackpad = {
           clearTimeout(holdTimer);
           holdTimer = null;
         }
+        if (pendingTapTimer) {
+          clearTimeout(pendingTapTimer);
+          pendingTapTimer = null;
+        }
         if (isDragging) {
           isDragging = false;
           send({ type: "mouseup" });
@@ -1411,18 +1443,37 @@ W.trackpad = {
         cumScrollX = 0;
         cumScrollY = 0;
       }
+      if (isBar && pendingTapTimer) flushPendingTap();
       if (!isBar) rebase();
       if (!isBar && activePointers.size === 1) {
         moved = false;
         tapFired = false;
-        holdTimer = setTimeout(() => {
-          if (!moved && !tapFired && maxActivePointers === 1 && activePointers.size === 1 && !isDragging) {
-            isDragging = true;
-            flushMove();
-            send({ type: "mousedown" });
-            feel("drag");
+        if (doubleTapDrag) {
+          if (pendingTapTimer) {
+            const withinInterval = now - lastTapUpTime < holdDuration;
+            clearTimeout(pendingTapTimer);
+            pendingTapTimer = null;
+            if (withinInterval) {
+              isDragging = true;
+              flushMove();
+              send({ type: "mousedown" });
+              feel("drag");
+            } else {
+              flushMove();
+              send({ type: "click" });
+              feel("click");
+            }
           }
-        }, holdDuration);
+        } else {
+          holdTimer = setTimeout(() => {
+            if (!moved && !tapFired && maxActivePointers === 1 && activePointers.size === 1 && !isDragging) {
+              isDragging = true;
+              flushMove();
+              send({ type: "mousedown" });
+              feel("drag");
+            }
+          }, holdDuration);
+        }
       }
     });
     pad.addEventListener("pointermove", (e) => {
@@ -1545,6 +1596,7 @@ W.trackpad = {
       }
       if (e.type === "pointerup" && gestureBase && !gestureFired) checkGesture(true);
       const pt = activePointers.get(e.pointerId);
+      const duration = pt ? performance.now() - pt.downTime : 9999;
       if (pt?.isBar) {
         if (scrollBarEl) scrollBarEl.classList.remove("is-scrolling");
         flushScroll();
@@ -1553,13 +1605,22 @@ W.trackpad = {
         send({ type: "mouseup" });
         isDragging = false;
         tapFired = true;
-      } else if (!moved && !tapFired && e.type !== "pointercancel") {
-        const duration = pt ? performance.now() - pt.downTime : 9999;
-        if (maxActivePointers === 1 && duration < 300) {
-          flushMove();
+        if (doubleTapDrag && !moved && maxActivePointers === 1 && duration < 300 && e.type !== "pointercancel") {
           send({ type: "click" });
           feel("click");
-          tapFired = true;
+        }
+      } else if (!moved && !tapFired && e.type !== "pointercancel") {
+        if (maxActivePointers === 1 && duration < 300) {
+          if (doubleTapDrag) {
+            lastTapUpTime = performance.now();
+            pendingTapTimer = setTimeout(flushPendingTap, holdDuration);
+            tapFired = true;
+          } else {
+            flushMove();
+            send({ type: "click" });
+            feel("click");
+            tapFired = true;
+          }
         } else if (maxActivePointers === 2 && duration < 400) {
           flushMove();
           flushScroll();
@@ -1591,6 +1652,7 @@ W.trackpad = {
     pad.addEventListener("pointercancel", onPointerEnd);
     pad.addEventListener("touchstart", (e) => {
       e.stopPropagation();
+      e.preventDefault();
     }, { passive: false });
     pad.addEventListener("touchmove", (e) => {
       e.stopPropagation();
@@ -1598,6 +1660,7 @@ W.trackpad = {
     }, { passive: false });
     pad.addEventListener("touchend", (e) => {
       e.stopPropagation();
+      e.preventDefault();
     }, { passive: false });
     pad.addEventListener("contextmenu", (e) => {
       e.preventDefault();
@@ -1617,6 +1680,10 @@ W.trackpad = {
         cumScrollY = 0;
         if (reconnectTimer) clearTimeout(reconnectTimer);
         if (holdTimer) clearTimeout(holdTimer);
+        if (pendingTapTimer) {
+          clearTimeout(pendingTapTimer);
+          pendingTapTimer = null;
+        }
         clearTimeout(gestureQuietTimer);
         if (isDragging) {
           send({ type: "mouseup" });
