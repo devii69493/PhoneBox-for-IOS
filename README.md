@@ -41,6 +41,10 @@ and the Mac and the iPhone on the same Wi-Fi network.
 Chrome (or Firefox or Edge): open the address, tap **Continue** and enter the code. Only the Home Screen
 full-screen app needs Safari, because on iOS 15 no other browser can add a page to the Home Screen.
 
+**Start it at login (recommended):** run `./autostart-mac.sh` once in Terminal from this folder. The helper then
+starts whenever you log in and restarts itself if it stops, so no window needs to stay open. Turn it off with
+`./autostart-mac.sh --remove`. Its log is in `~/Library/Logs/PhoneBox Web.log`.
+
 The panel then shows the pages you design in the PhoneBox settings (**Pages**). Keep the helper window open
 while you use the panel.
 
